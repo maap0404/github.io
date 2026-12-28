@@ -27,6 +27,11 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
 
+  <!-- Offline Status Banner -->
+  <div id="offlineBanner" class="hidden bg-amber-500 text-slate-950 text-xs sm:text-sm font-medium px-4 py-2.5 text-center">
+    You are offline — viewing cached LinkHub pages and local bookmarks.
+  </div>
+
   <!-- Top Navigation Header -->
   <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -57,7 +62,7 @@
       <div class="flex items-center gap-2 shrink-0">
         <!-- Storage Status Pill -->
         <div class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
           <span id="syncText">Local Storage</span>
         </div>
 
@@ -134,6 +139,18 @@
       </div>
     </section>
   </main>
+
+  <!-- Cache Update Toast Banner -->
+  <div id="updateBanner" class="hidden fixed bottom-4 right-4 z-50 max-w-sm bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border border-slate-700 dark:border-slate-300 rounded-2xl shadow-xl p-4 flex items-center justify-between gap-3">
+    <div class="text-xs sm:text-sm">
+      <p class="font-semibold">Update available</p>
+      <p class="opacity-80">A newer cached version of LinkHub is ready.</p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="reloadUpdateBtn" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Reload</button>
+      <button id="dismissUpdateBtn" class="text-xs opacity-70 hover:opacity-100 px-1.5 py-1">Later</button>
+    </div>
+  </div>
 
   <!-- Add / Edit Bookmark Modal -->
   <div id="linkModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
@@ -602,6 +619,69 @@
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
     };
+
+    // Offline status banner & pill sync
+    const offlineBanner = document.getElementById('offlineBanner');
+    const statusDot = document.getElementById('statusDot');
+    const syncText = document.getElementById('syncText');
+
+    function updateConnectionUI() {
+      const isOffline = !navigator.onLine;
+      offlineBanner.classList.toggle('hidden', !isOffline);
+      syncText.textContent = isOffline ? 'Offline Cache' : 'Local Storage';
+      statusDot.className = `w-2 h-2 rounded-full ${isOffline ? 'bg-amber-400' : 'bg-emerald-500'}`;
+    }
+
+    window.addEventListener('online', updateConnectionUI);
+    window.addEventListener('offline', updateConnectionUI);
+    updateConnectionUI();
+
+    // Service Worker registration + automatic cache-update notice
+    const updateBanner = document.getElementById('updateBanner');
+    const reloadUpdateBtn = document.getElementById('reloadUpdateBtn');
+    const dismissUpdateBtn = document.getElementById('dismissUpdateBtn');
+    let pendingWorker = null;
+    let reloadedForUpdate = false;
+
+    dismissUpdateBtn.onclick = () => updateBanner.classList.add('hidden');
+    reloadUpdateBtn.onclick = () => {
+      if (pendingWorker) {
+        pendingWorker.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        window.location.reload();
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloadedForUpdate) return;
+        reloadedForUpdate = true;
+        window.location.reload();
+      });
+
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          if (reg.waiting) {
+            pendingWorker = reg.waiting;
+            updateBanner.classList.remove('hidden');
+          }
+
+          reg.addEventListener('updatefound', () => {
+            const installing = reg.installing;
+            if (!installing) return;
+
+            installing.addEventListener('statechange', () => {
+              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                pendingWorker = installing;
+                updateBanner.classList.remove('hidden');
+              }
+            });
+          });
+        }).catch((err) => {
+          console.warn('Service Worker registration failed:', err);
+        });
+      });
+    }
 
     renderAll();
   </script>
