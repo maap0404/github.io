@@ -221,6 +221,14 @@
         .status-file { font-size: 0.8rem; color: var(--accent-green); display: flex; align-items: center; gap: 4px; font-weight: 600; }
         textarea { width: 100%; height: 130px; background: #090d16; color: #a7f3d0; border: 1px solid var(--panel-border); border-radius: 8px; padding: 10px; font-family: monospace; font-size: 0.8rem; resize: vertical; }
 
+        /* Larger Scratchpad override */
+        #tempNotesArea {
+            height: 240px;
+            min-height: 180px;
+            max-height: 440px;
+            color: var(--text-main);
+        }
+
         .all-in-one-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; }
         .day-column-card { background: rgba(15, 23, 42, 0.5); border: 1px solid var(--panel-border); border-radius: 10px; padding: 12px; }
         .day-column-title { font-size: 1rem; font-weight: 700; color: var(--accent-blue); margin-bottom: 10px; border-bottom: 1px solid var(--panel-border); padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
@@ -405,7 +413,8 @@
             .item-title { font-size: 0.85rem; }
             .item-header { font-size: 0.7rem; }
             .item-desc { font-size: 0.7rem; }
-            textarea { height: 90px; font-size: 0.7rem; padding: 6px; }
+            #rawTextInput { height: 110px; font-size: 0.7rem; padding: 6px; }
+            #tempNotesArea { min-height: 150px; font-size: 0.75rem; padding: 8px; }
         }
     </style>
 </head>
@@ -537,7 +546,7 @@
                         <h3 style="font-size: 0.85rem; color: var(--accent-blue);">📝 Scratchpad / Top 3 Tomorrow</h3>
                         <button class="btn" style="padding: 2px 6px; font-size: 0.65rem;" onclick="clearTempNotes()">Clear</button>
                     </div>
-                    <textarea id="tempNotesArea" placeholder="1. ...&#10;2. ...&#10;3. ..." oninput="saveTempNotes()" style="height: 110px; color: var(--text-main);"></textarea>
+                    <textarea id="tempNotesArea" placeholder="1. ...&#10;2. ...&#10;3. ..." oninput="saveTempNotes(); autoResizeScratchpad(this);"></textarea>
                 </div>
             </div>
         </div>
@@ -887,10 +896,17 @@ Sunday Lunch Break: 1:00 PM – 2:00 PM (60 mins) Objective: Relaxed lunch
         document.body.addEventListener('click', ensureAudioContext, { once: false });
     }
 
+    function autoResizeScratchpad(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 440) + 'px';
+    }
+
     function loadTempNotes() {
         const el = document.getElementById('tempNotesArea');
         if (!el) return;
         el.value = localStorage.getItem('user_temp_notes') || '';
+        autoResizeScratchpad(el);
     }
 
     function saveTempNotes() {
@@ -902,7 +918,10 @@ Sunday Lunch Break: 1:00 PM – 2:00 PM (60 mins) Objective: Relaxed lunch
     function clearTempNotes() {
         localStorage.removeItem('user_temp_notes');
         const el = document.getElementById('tempNotesArea');
-        if (el) el.value = '';
+        if (el) {
+            el.value = '';
+            el.style.height = '';
+        }
     }
 
     /* =========================================================
@@ -1745,3 +1764,4 @@ Sunday Lunch Break: 1:00 PM – 2:00 PM (60 mins) Objective: Relaxed lunch
 </script>
 </body>
 </html>
+```[cite: 1]
