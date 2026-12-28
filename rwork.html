@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Dynamic Master Schedule & Notification Hub</title>
-	<link rel="icon" type="image/x-icon" href="icon.ico">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
     <style>
         :root {
             --bg-dark: #0f172a;
@@ -162,6 +162,8 @@
         .btn-primary:hover { background: #4f46e5; }
         .btn-accent { background: rgba(56, 189, 248, 0.2); border-color: var(--accent-blue); color: var(--accent-blue); }
         .btn-accent:hover { background: rgba(56, 189, 248, 0.35); }
+        .btn-mini { background: rgba(52, 211, 153, 0.18); border-color: var(--accent-green); color: var(--accent-green); }
+        .btn-mini:hover { background: rgba(52, 211, 153, 0.32); }
         .file-input { display: none; }
 
         .banner-container {
@@ -281,6 +283,107 @@
             cursor: pointer;
         }
 
+        /* =========================================================
+           MINI HUD MODE (360 x 200 MINIMAL TEXT LINES)
+           ========================================================= */
+        #miniHud {
+            display: none;
+            width: 360px;
+            min-height: 100px;
+            height: auto;
+            background: #000000;
+            color: #7fff00;
+            border: 1px solid #14532d;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 1.2rem;
+            line-height: 1.2;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 0px;
+            overflow: hidden;
+        }
+
+        html.mini-mode, html.mini-mode body {
+            height: 100vh;
+            overflow: hidden;
+        }
+        html.mini-mode body {
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000000;
+        }
+        html.mini-mode .container {
+            display: none !important;
+        }
+        html.mini-mode #miniHud {
+            display: flex;
+        }
+
+        @media (max-width: 420px), (max-height: 280px) {
+            html, body {
+                height: 100vh;
+                overflow: hidden;
+                background: #000000;
+            }
+            body {
+                padding: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .container { display: none !important; }
+            #miniHud {
+                display: flex !important;
+                width: 100vw;
+                height: 100vh;
+                border-radius: 0;
+                border: none;
+            }
+        }
+
+        .mini-line {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding-bottom: 1px;
+            color: #7fff00;
+        }
+        .mini-line-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            border-bottom: 1px solid #14532d;
+            padding-bottom: 3px;
+        }
+        .mini-controls {
+            display: inline-flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .mini-btn {
+            background: #000000;
+            color: #7fff00;
+            border: 1px solid #22c55e;
+            border-radius: 3px;
+            padding: 0 4px;
+            font-family: monospace;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+        .mini-btn:hover {
+            background: #052e16;
+        }
+        .mini-eye-line {
+            cursor: pointer;
+            border-top: 1px solid #14532d;
+            padding-top: 3px;
+        }
+
         /* MOBILE SPECIFIC COMPACT STYLING (Phones Only) */
         @media (max-width: 768px) {
             .container { padding: 0 6px; }
@@ -308,6 +411,23 @@
 </head>
 <body>
 
+<!-- MINIMAL 360x200 TEXT-LINE HUD -->
+<div id="miniHud">
+    <div class="mini-line mini-line-top">
+        <span id="miniClock">00:00 AM</span>
+        <span id="miniDayWeek">WED W48</span>
+        <span class="mini-controls">
+            <button type="button" class="mini-btn" onclick="testChimeSound()">[chime]</button>
+            <button type="button" class="mini-btn" onclick="exitMiniMode()">[full]</button>
+        </span>
+    </div>
+    <div class="mini-line" id="miniTitle">Loading Activity...</div>
+    <div class="mini-line" id="miniTimeRange">--:-- - --:--</div>
+    <div class="mini-line" id="miniCountdown">-- mins left</div>
+    <div class="mini-line" id="miniNext">Next: --</div>
+    <div class="mini-line mini-eye-line" id="miniEye" onclick="resetEyeTimer()">Eye: 20:00</div>
+</div>
+
 <div class="container">
     <!-- FROZEN TOP SECTION -->
     <div class="sticky-top-wrapper">
@@ -333,6 +453,7 @@
             </nav>
 
             <div class="controls-bar">
+                <button class="btn btn-mini" onclick="openMiniWindow()" title="Shrink or pop out into a compact 360x200 window">🗕 Mini (360×200)</button>
                 <button class="btn btn-primary" onclick="openMasterSettingsModal()">⚙️ Settings</button>
                 <button class="btn" onclick="document.getElementById('fileInput').click()">📂 Load File</button>
                 <input type="file" id="fileInput" class="file-input" accept=".txt,.md,.sch" onchange="handleFileSelect(event)">
@@ -351,7 +472,7 @@
                     </div>
                     <div style="text-align: right;">
                         <div class="banner-time" id="currentTimeRange">06:00 AM - 08:00 AM</div>
-                        <div style="font-size: 0.65rem; color: var(--accent-amber);" id="currentCountdown">Remaining: --:--</div>
+                        <div style="font-size: 0.85rem; color: var(--accent-amber);" id="currentCountdown">Remaining: --:--</div>
                     </div>
                 </div>
                 <ul id="currentSubtasks" class="banner-subtasks"></ul>
@@ -410,6 +531,14 @@
                     <h3 style="font-size: 0.85rem; margin-bottom: 6px; color: var(--accent-purple);">🛡️ Best Practices</h3>
                     <div id="bestPracticesList" style="font-size: 0.75rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px;"></div>
                 </div>
+
+                <div class="glass-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <h3 style="font-size: 0.85rem; color: var(--accent-blue);">📝 Scratchpad / Top 3 Tomorrow</h3>
+                        <button class="btn" style="padding: 2px 6px; font-size: 0.65rem;" onclick="clearTempNotes()">Clear</button>
+                    </div>
+                    <textarea id="tempNotesArea" placeholder="1. ...&#10;2. ...&#10;3. ..." oninput="saveTempNotes()" style="height: 110px; color: var(--text-main);"></textarea>
+                </div>
             </div>
         </div>
     </div>
@@ -428,8 +557,8 @@
             <h2 style="margin-bottom: 10px; font-size: 1rem; color: var(--accent-blue);">📖 User Guide & Single File Guidelines</h2>
             
             <div class="instruction-card">
-                <h3>1. Automatic Today Detection</h3>
-                <p>The app automatically detects the current day of the week on startup and selects the active tab for you, while adding a <code>TODAY</code> tag to that navigation button.</p>
+                <h3>1. Automatic Today Detection & 360×200 Mini Mode</h3>
+                <p>The app automatically detects the current day of the week on startup. Use <code>🗕 Mini (360×200)</code> to pop out or shrink into a compact status HUD, or manually resize your browser window down to <code>360×200</code>.</p>
             </div>
 
             <div class="instruction-card" style="border-left-color: var(--accent-green);">
@@ -454,13 +583,13 @@
                     <li><code>======================================== BEST PRACTICES</code></li>
                 </ul>
             </div>
-			<div class="instruction-card" style="border-left-color: var(--accent-amber);">
+            <div class="instruction-card" style="border-left-color: var(--accent-amber);">
                 <h3>4. Setup as App</h3>
                 <p>How to create a shortcut for the html to be like an App:</p>
                 <ul>
                     <li><code>On windows create a shortcut</code></li>
                     <li><code>put the following path</code></li>
-                    <li><code>"C:\Program Files\Google\Chrome\Application\chrome.exe" --app="file:///schedule_notification_hub.html"</code></li>
+                    <li><code>"C:\Program Files\Google\Chrome\Application\chrome.exe" --app="file:///D:/Apps/schedule_notification_hub.html"</code></li>
                     <li><code>save as a desired name</code></li>
                 </ul>
             </div>
@@ -554,132 +683,160 @@
 <script>
     const DEFAULT_MASTER_SCHEDULE = `=== WORK WEEK ===
 SCHEDULE OVERVIEW
-PHASE 1: EARLY SHIFT & BREAKFAST (6:00 AM – 10:30 AM)
-6:00 AM – 7:00 AM | Service Now + QMS Update
-- Activities: Deep focus work, Service Now ticketing, and urgent system tasks.
+PHASE 1: MORNING TRIAGE, SYNC & QMS EXECUTION (6:00 AM – 1:00 PM)
+6:00 AM – 7:00 AM | Inbox Triage & Pre-Sync Prep
+- Activities: Check urgent ServiceNow queues, flag CAR blockers, and prepare notes for the team sync.
 
 7:00 AM – 7:30 AM | Team Sync Meeting (30 Mins)
-- Activities: Team sync meeting and morning status updates.
+- Activities: Morning status updates and alignment.
 
-7:30 AM – 8:30 AM | Service Now + QMS Update
-- Activities: Deep focus work, Service Now ticketing, and urgent system tasks.
+7:30 AM – 8:30 AM | ServiceNow, QMS Updates & CARs
+- Activities: Deep focus on open tickets, corrective action records, and system updates.
 
-8:30 AM – 9:00 AM | Morning Breakfast Break (30 Mins)
-- Activities: Morning meal/breakfast break. Keep screens off when eating.
+8:30 AM – 9:00 AM | Breakfast Break (30 Mins)
+- Activities: Screen-free meal.
 
-9:00 AM – 10:15 AM | projects (QMS ownership w/SW)
-- Activities: Core execution on QMS ownership with SW and project deliverables.
-- CAR follow up, 
+9:00 AM – 12:00 PM | QMS Ownership & Project Execution (SW, PF-001+)
+- Activities: Core project deliverables, CAR follow-ups, and stakeholder coordination.
+- Activities: Use 10-minute timer-based stretch and eye resets as needed.
 
-10:15 AM – 10:30 AM | Focus Reset Micro-Break (15 Mins)
-- Activities: Rest your eyes (20-20-20 rule), refill water, stretch legs.
+12:00 PM – 1:00 PM | Dashboards & Metrics Review
+- Activities: Daily KPI checks, anomaly investigation, and reporting.
 
-PHASE 2: MIDDAY RESET & LUNCH (10:30 AM – 2:00 PM)
-10:30 AM – 12:00 PM | dashboards
-- Activities: Daily task execution and dashboard metrics review.
-
-12:00 PM – 1:00 PM | Afternoon Transition & Review (60 Mins)
-- Activities: Review afternoon agenda and check emails briefly.
-
+PHASE 2: LUNCH, ADMIN & STUDY ROTATION (1:00 PM – 6:00 PM)
 1:00 PM – 2:00 PM | Midday Lunch Break (60 Mins)
-- Activities: Full screen-free meal and stepping into fresh air.
+- Activities: Full screen-free meal and fresh air.
 
-PHASE 3: AFTERNOON FOCUS & STUDY (2:00 PM – 4:30 PM)
-2:00 PM – 3:00 PM | Administrative Catch-Up or book (as9100D)
-- Activities: Technical reading and quality standards focus block.
+2:00 PM – 2:45 PM | Administrative Catch-Up
+- Activities: Routine paperwork, approvals, and non-urgent emails.
 
-3:00 PM – 3:15 PM | Afternoon Slump Micro-Break (15 Mins)
-- Activities: Hydrate and stretch shoulders/neck.
+2:45 PM – 4:15 PM | Quality Study Block (Rotating)
+- Activities: Mon/Wed: AS9100D & CQE | Tue/Thu: CQA Handbook & exam practice.
 
-3:15 PM – 4:15 PM | Administrative Catch-Up or book (CQE)
-- Activities: Certified Quality Engineer study block.
-
-4:15 PM – 4:30 PM | Afternoon Break (15 Mins)
-- Activities: Healthy snack and stretch.
-
-PHASE 4: FINAL STRETCH & SHUTDOWN (4:30 PM – 6:00 PM)
-4:30 PM – 5:15 PM | Administrative Catch-Up
-- Activities: Administrative tasks and routine work.
-
-5:15 PM – 5:45 PM | Administrative Catch-Up or Book (CQA Handbook)
-- Activities: Final focus block: Professional reading.
+4:15 PM – 5:45 PM | Wrap-Up & Next-Day Prep
+- Activities: Close remaining tickets, log CAR progress, and set tomorrow's top 3 tasks.
 
 5:45 PM – 6:00 PM | Hard Shutdown Ritual (15 Mins)
-- Activities: Shut down laptop and monitors.
+- Activities: Close all work tabs, lock accounts, and shut down laptop and monitors.
 
-PHASE 5: After Work Relax (6:00 PM – 9:00 PM)
-6:00 PM - 8:00 PM | Exercise+
-8:00 PM – 9:00 PM | Read Book
-- Activities: Bed Reading book, el mejor vendedor.
+PHASE 3: EVENING RECOVERY & READING (6:00 PM – 10:00 PM)
+6:00 PM – 7:30 PM | Exercise+
+- Activities: Strength training, cardio, or mobility work.
+
+7:30 PM – 8:15 PM | Dinner & Wind-Down
+- Activities: Evening meal and decompression.
+
+8:15 PM – 9:00 PM | Reading & Language Block
+- Activities: Books (including 48 Laws of Power) and English practice.
+
+9:00 PM – 10:00 PM | Book Reading (1 Hr)
+- Activities: Dedicated bedtime book reading.
 
 ======================================== SUMMARY BREAK BUDGET
-Morning Breakfast Break: 8:30 AM – 9:00 AM (30 mins) Objective: Morning meal
-Focus Reset Micro-Break: 10:15 AM – 10:30 AM (15 mins) Objective: Eye strain relief
-Midday Lunch Break: 1:00 PM – 2:00 PM (60 mins) Objective: Full reset
-Afternoon Slump Micro-Break: 3:00 PM – 3:15 PM (15 mins) Objective: Refresh
-Afternoon Energy Boost: 4:15 PM – 4:30 PM (15 mins) Objective: Snack & stretch
+Breakfast Break: 8:30 AM – 9:00 AM (30 mins) Objective: Screen-free meal
+Midday Lunch Break: 1:00 PM – 2:00 PM (60 mins) Objective: Full reset & fresh air
+Evening Dinner & Wind-Down: 7:30 PM – 8:15 PM (45 mins) Objective: Post-workout recovery
 
 ======================================== BEST PRACTICES FOR REMOTE SHIFTS
-1. Screen Distance: Leave all screens at your workspace during meal breaks.
-2. 20-20-20 Rule: Every 20 minutes of screen time, look 20 feet away for 20 seconds.
-3. Hard Boundary: At 6:00 PM sharp, close your laptop.
+1. Screen Distance: Leave screens away from the table during breakfast and lunch.
+2. 20-20-20 Rule: Run timer-based eye and posture resets instead of booking micro-slots.
+3. Hard Boundary: Complete shutdown by 6:00 PM.
 
 
 === FRIDAY ===
 SCHEDULE OVERVIEW
-PHASE 1: MORNING WRAP & REVIEWS (7:00 AM – 11:30 AM)
-9:00 AM – 9:30 AM | Cleanup
-- Activities: Cleanup house
+PHASE 1: MOVEMENT & ERRANDS (7:00 AM – 1:00 PM)
+7:00 AM – 8:00 AM | Exercise+
+- Activities: Morning movement and mobility.
 
-9:30 AM – 10:00 AM | Compras
-- Activities: tiendas, swap meet
+8:00 AM – 8:45 AM | Breakfast Break (45 Mins)
+- Activities: Screen-free morning meal.
 
-2:00 PM – 5:00 PM | TASK1
-- Activities: tiendas, swap meet
+8:45 AM – 9:30 AM | House Cleanup
+- Activities: Tidy workspace and living areas.
 
+9:30 AM – 1:00 PM | Errands & Compras
+- Activities: Grocery shopping, stores, and swap meet.
 
+PHASE 2: LUNCH & WRAP-UP (1:00 PM – 6:00 PM)
+1:00 PM – 2:00 PM | Friday Social Lunch (60 Mins)
+- Activities: Extended midday meal and reset.
+
+2:00 PM – 5:45 PM | Ticket Closure & Handoffs
+- Activities: Resolve open ServiceNow tickets, update CAR statuses, and document weekly handoffs.
+
+5:45 PM – 6:00 PM | Hard Weekend Cutoff (15 Mins)
+- Activities: Shut down work devices and log off completely.
 
 ======================================== SUMMARY BREAK BUDGET
-Breakfast Break: 9:30 AM – 10:00 AM (30 mins) Objective: Morning meal
-Friday Social Lunch: 12:30 PM – 1:30 PM (60 mins) Objective: Extended reset
+Breakfast Break: 8:00 AM – 8:45 AM (45 mins) Objective: Morning meal
+Friday Social Lunch: 1:00 PM – 2:00 PM (60 mins) Objective: Extended reset
 
 ======================================== BEST PRACTICES FOR REMOTE SHIFTS
-1. Finish Strong: Wrap all open tickets before 2:00 PM.
-2. Hard Weekend Cutoff: Log off completely at 4:00 PM on Friday.
+1. Finish Strong: Clear open queues before handoff notes.
+2. Hard Weekend Cutoff: Log off completely at 6:00 PM.
 
 
 === SATURDAY ===
 SCHEDULE OVERVIEW
-PHASE 1: RECHARGE & PERSONAL TIME (8:00 AM – 1:00 PM)
-7:00 AM – 8:30 AM | Outdoor Walk / Exercise & Breakfast
-- Activities: Morning movement, fresh air, healthy meal.
+PHASE 1: MOVEMENT & MAINTENANCE (7:00 AM – 1:00 PM)
+7:00 AM – 8:00 AM | Exercise+
+- Activities: Morning workout, fresh air, and breakfast.
 
+8:00 AM – 1:00 PM | Vehicle & Home Maintenance
+- Activities: Car upkeep, repairs, and household maintenance.
 
-PHASE 2: LIGHT STUDY & SHUTDOWN (1:00 PM – 5:00 PM)
-8:30 AM – 1:00 PM | Maintenance
-- Activities: Car, house maintenance
+PHASE 2: LUNCH, LIGHT STUDY & OPEN AFTERNOON (1:00 PM – 9:00 PM)
+1:00 PM – 2:00 PM | Lunch & Downtime
+- Activities: Unstructured meal and rest.
+
+2:00 PM – 2:45 PM | Light Study (Optional)
+- Activities: Low-pressure review of AS9100D, CQE, or CQA notes.
+
+2:45 PM – 9:00 PM | Personal / Free Time
+- Activities: Off-schedule rest, social time, or hobbies.
+
+======================================== SUMMARY BREAK BUDGET
+Lunch & Downtime: 1:00 PM – 2:00 PM (60 mins) Objective: Unstructured meal and rest
+
+======================================== BEST PRACTICES FOR REMOTE SHIFTS
+1. Protect Recovery: Keep maintenance and optional study low-pressure.
 
 
 === SUNDAY ===
 SCHEDULE OVERVIEW
-PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
+PHASE 1: RESET & PREP (7:00 AM – 1:00 PM)
+7:00 AM – 8:00 AM | Exercise+
+- Activities: Light movement or recovery session.
+
 8:30 AM – 10:00 AM | Sunday Morning Reset & Breakfast
-- Activities: Gentle wake-up, screen-free morning routine.
+- Activities: Screen-free wake-up and breakfast.
 
-10:00 AM – 12:00 PM | Household Prep & Meal Planning
-- Activities: Organize space and prep for upcoming week.
+10:00 AM – 1:00 PM | Household Prep & Meal Planning
+- Activities: Reset living space, grocery list, and meal prep for the week.
 
-12:00 PM – 1:00 PM | Sunday Lunch Break
+PHASE 2: LUNCH, MAKER PROJECTS & WEEKLY REVIEW (1:00 PM – 8:00 PM)
+1:00 PM – 2:00 PM | Sunday Lunch Break
 - Activities: Relaxed lunch.
 
 2:00 PM – 3:00 PM | Project: wally.ino
-- Activities: restore wally
+- Activities: Firmware debugging, wiring, and restore milestones for Wally.
 
-3:00 PM – 4:00 PM | Project: pi security webcam
-- Activities: restore wally
+3:00 PM – 4:00 PM | Project: Raspberry Pi Security Webcam
+- Activities: OS setup, camera stream testing, and enclosure planning.
 
-6:00 PM – 8:00 PM | Relax, review week schedule
-- Activities: Relaxed lunch.`;
+6:00 PM – 7:00 PM | Dinner & Unwind
+- Activities: Evening meal.
+
+7:00 PM – 8:00 PM | Weekly Schedule Review
+- Activities: Confirm Monday meetings, top QMS priorities, and errand list.
+
+======================================== SUMMARY BREAK BUDGET
+Sunday Morning Reset & Breakfast: 8:30 AM – 10:00 AM (90 mins) Objective: Screen-free wake-up and breakfast
+Sunday Lunch Break: 1:00 PM – 2:00 PM (60 mins) Objective: Relaxed lunch
+
+======================================== BEST PRACTICES FOR REMOTE SHIFTS
+1. Monday Readiness: Lock top QMS priorities during the weekly review.`;
 
     let masterParsedData = {};
     let activeDayKey = "workweek";
@@ -691,6 +848,8 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
     let masterVolume = 1.0;
     let customAudioDataUrl = null;
     let customAudioElement = null;
+    let savedFullSize = null;
+    let pipWindowRef = null;
 
     let iconMappings = JSON.parse(localStorage.getItem('user_icon_mappings')) || {
         "study": "study",
@@ -713,13 +872,124 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
     }
 
     function initializeApp() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('mini') === '1') {
+            document.documentElement.classList.add('mini-mode');
+        }
+
         detectTodayKey();
         initScheduleLoading();
         loadSavedSoundSettings();
+        loadTempNotes();
         tick();
         setInterval(tick, 1000);
         setInterval(tickEyeTimer, 1000);
         document.body.addEventListener('click', ensureAudioContext, { once: false });
+    }
+
+    function loadTempNotes() {
+        const el = document.getElementById('tempNotesArea');
+        if (!el) return;
+        el.value = localStorage.getItem('user_temp_notes') || '';
+    }
+
+    function saveTempNotes() {
+        const el = document.getElementById('tempNotesArea');
+        if (!el) return;
+        localStorage.setItem('user_temp_notes', el.value);
+    }
+
+    function clearTempNotes() {
+        localStorage.removeItem('user_temp_notes');
+        const el = document.getElementById('tempNotesArea');
+        if (el) el.value = '';
+    }
+
+    /* =========================================================
+       360 x 200 MINI WINDOW / COMPACT HUD CONTROLS
+       ========================================================= */
+    async function openMiniWindow() {
+        if ('documentPictureInPicture' in window) {
+            try {
+                if (pipWindowRef && !pipWindowRef.closed) {
+                    pipWindowRef.focus();
+                    return;
+                }
+                const pipWin = await window.documentPictureInPicture.requestWindow({
+                    width: 360,
+                    height: 200
+                });
+                pipWindowRef = pipWin;
+
+                document.querySelectorAll('style').forEach(styleEl => {
+                    pipWin.document.head.appendChild(styleEl.cloneNode(true));
+                });
+                pipWin.document.documentElement.classList.add('mini-mode');
+
+                const hudClone = document.getElementById('miniHud').cloneNode(true);
+                pipWin.document.body.appendChild(hudClone);
+
+                const btns = pipWin.document.querySelectorAll('.mini-btn');
+                if (btns[0]) btns[0].onclick = () => testChimeSound();
+                if (btns[1]) btns[1].onclick = () => pipWin.close();
+
+                const eyeEl = pipWin.document.getElementById('miniEye');
+                if (eyeEl) eyeEl.onclick = () => resetEyeTimer();
+
+                tick();
+                return;
+            } catch (e) {}
+        }
+
+        if (window.location.protocol.startsWith('http')) {
+            const miniUrl = new URL(window.location.href);
+            miniUrl.searchParams.set('mini', '1');
+            const popup = window.open(
+                miniUrl.toString(),
+                'MasterScheduleMiniHUD',
+                'width=360,height=200,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no'
+            );
+            if (popup) {
+                try { popup.resizeTo(360, 200); } catch (e) {}
+                popup.focus();
+                return;
+            }
+        }
+
+        savedFullSize = { width: window.outerWidth, height: window.outerHeight };
+        document.documentElement.classList.add('mini-mode');
+        try {
+            window.resizeTo(376, 238);
+        } catch (e) {}
+        tick();
+    }
+
+    function exitMiniMode() {
+        if (window.opener && !window.opener.closed) {
+            try { window.opener.focus(); } catch (e) {}
+            window.close();
+            return;
+        }
+
+        document.documentElement.classList.remove('mini-mode');
+        if (savedFullSize) {
+            try {
+                window.resizeTo(savedFullSize.width, savedFullSize.height);
+            } catch (e) {}
+            savedFullSize = null;
+        }
+        tick();
+    }
+
+    function syncPipHud() {
+        if (!pipWindowRef || pipWindowRef.closed) return;
+        const doc = pipWindowRef.document;
+        const fields = ['miniClock', 'miniDayWeek', 'miniTitle', 'miniTimeRange', 'miniCountdown', 'miniNext', 'miniEye'];
+        fields.forEach(id => {
+            const src = document.getElementById(id);
+            const dst = doc.getElementById(id);
+            if (src && dst) dst.innerText = src.innerText;
+        });
     }
 
     function detectTodayKey() {
@@ -733,7 +1003,7 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
 
         document.querySelectorAll('.tab-btn[data-day-key]').forEach(btn => {
             const key = btn.getAttribute('data-day-key');
-            if (key === todayKey) {
+            if (key === todayKey && !btn.querySelector('.today-tag')) {
                 btn.innerHTML += ` <span class="today-tag">Today</span>`;
             }
         });
@@ -867,6 +1137,7 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
             soundVolume: masterVolume,
             customAudioData: customAudioDataUrl,
             customAudioName: localStorage.getItem('user_custom_audio_name'),
+            tempNotes: localStorage.getItem('user_temp_notes') || '',
             scheduleText: document.getElementById('rawTextInput').value,
             scheduleFilename: localStorage.getItem('user_master_schedule_filename') || 'schedule.txt'
         };
@@ -906,6 +1177,10 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
                     customAudioElement = new Audio(customAudioDataUrl);
                     localStorage.setItem('user_custom_audio_data', customAudioDataUrl);
                     localStorage.setItem('user_custom_audio_name', imported.customAudioName || 'Imported Audio');
+                }
+                if (imported.tempNotes !== undefined) {
+                    localStorage.setItem('user_temp_notes', imported.tempNotes);
+                    loadTempNotes();
                 }
                 if (imported.scheduleText) {
                     saveAndApplySchedule(imported.scheduleText, imported.scheduleFilename || 'Imported Schedule');
@@ -1085,42 +1360,48 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
             if (mode === "SCHEDULE") {
                 if (trimmed.startsWith("PHASE")) {
                     currentPhase = trimmed;
-                } else if (trimmed.includes("–") || trimmed.includes("-")) {
-                    const timeSplit = trimmed.split("|");
-                    if (timeSplit.length >= 2 || (trimmed.match(/\d+:\d+\s*(AM|PM)/i) && trimmed.includes("–"))) {
-                        if (currentBlock) dayObj.scheduleData.push(currentBlock);
-                        
-                        let timeRange = timeSplit[0].trim();
-                        let title = timeSplit[1] ? timeSplit[1].trim() : "Activity";
-                        
-                        const times = timeRange.split(/–|-/);
-                        const startMin = parseTimeStrToMins(times[0]);
-                        const endMin = parseTimeStrToMins(times[1]);
-                        
-                        let type = "focus";
-                        const lowerTitle = title.toLowerCase();
-                        
-                        for (const [keyword, badgeType] of Object.entries(iconMappings)) {
-                            if (lowerTitle.includes(keyword)) {
-                                type = badgeType;
-                                break;
-                            }
-                        }
+                    return;
+                }
 
-                        currentBlock = {
-                            phase: currentPhase,
-                            timeRange: timeRange,
-                            title: title,
-                            startMin: startMin,
-                            endMin: endMin,
-                            type: type,
-                            subtasks: []
-                        };
-                    } else if (currentBlock && trimmed.startsWith("-")) {
+                // Handle bullet / activity lines BEFORE checking for time ranges
+                if (trimmed.startsWith("-")) {
+                    if (currentBlock) {
                         currentBlock.subtasks.push(trimmed.replace(/^-\s*/, ''));
                     }
-                } else if (currentBlock && trimmed.startsWith("-")) {
-                    currentBlock.subtasks.push(trimmed.replace(/^-\s*/, ''));
+                    return;
+                }
+
+                // Strictly match lines starting with a time range (e.g., "2:45 PM – 4:15 PM | Title")
+                const timeRangeMatch = trimmed.match(/^(\d{1,2}:\d{2}\s*(?:AM|PM)\s*[–-]\s*\d{1,2}:\d{2}\s*(?:AM|PM))(?:\s*\|\s*(.*))?$/i);
+                if (timeRangeMatch) {
+                    if (currentBlock) dayObj.scheduleData.push(currentBlock);
+
+                    const timeRange = timeRangeMatch[1].trim();
+                    const title = timeRangeMatch[2] ? timeRangeMatch[2].trim() : "Activity";
+
+                    const times = timeRange.split(/[–-]/);
+                    const startMin = parseTimeStrToMins(times[0]);
+                    const endMin = parseTimeStrToMins(times[1]);
+
+                    let type = "focus";
+                    const lowerTitle = title.toLowerCase();
+
+                    for (const [keyword, badgeType] of Object.entries(iconMappings)) {
+                        if (lowerTitle.includes(keyword)) {
+                            type = badgeType;
+                            break;
+                        }
+                    }
+
+                    currentBlock = {
+                        phase: currentPhase,
+                        timeRange: timeRange,
+                        title: title,
+                        startMin: startMin,
+                        endMin: endMin,
+                        type: type,
+                        subtasks: []
+                    };
                 }
             } else if (mode === "BUDGET") {
                 if (trimmed.includes(":")) dayObj.breakBudget.push(trimmed);
@@ -1140,23 +1421,31 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
         const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
         const dayAbbr = dayNames[now.getDay()];
         const weekNum = getISOWeekNumber(now);
+        const dayWeekStr = `${dayAbbr} W${String(weekNum).padStart(2, '0')}`;
 
         const hrs = Math.floor(currentMins / 60);
         const mins = currentMins % 60;
         const ampm = hrs >= 12 ? 'PM' : 'AM';
         const displayHrs = hrs % 12 === 0 ? 12 : hrs % 12;
+        const timeOnlyStr = `${String(displayHrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${ampm}`;
         
         const clockEl = document.getElementById('clock');
         if (clockEl) {
-            clockEl.innerHTML = `<span class="clock-prefix">${dayAbbr} W${String(weekNum).padStart(2, '0')}</span>${String(displayHrs).padStart(2,'0')}:${String(mins).padStart(2,'0')} ${ampm}`;
+            clockEl.innerHTML = `<span class="clock-prefix">${dayWeekStr}</span>${timeOnlyStr}`;
         }
 
-        if (activeDayKey === 'all' || activeDayKey === 'guide') return;
+        const miniClockEl = document.getElementById('miniClock');
+        if (miniClockEl) miniClockEl.innerText = timeOnlyStr;
+        const miniDayWeekEl = document.getElementById('miniDayWeek');
+        if (miniDayWeekEl) miniDayWeekEl.innerText = dayWeekStr;
 
-        const currentDayData = masterParsedData[activeDayKey] || { scheduleData: [], breakBudget: [], bestPractices: [] };
+        const effectiveKey = (activeDayKey === 'all' || activeDayKey === 'guide') ? todayKey : activeDayKey;
+        const currentDayData = masterParsedData[effectiveKey] || { scheduleData: [], breakBudget: [], bestPractices: [] };
         const scheduleData = currentDayData.scheduleData;
 
-        renderDayStaticUI(currentDayData);
+        if (activeDayKey !== 'all' && activeDayKey !== 'guide') {
+            renderDayStaticUI(currentDayData);
+        }
 
         let activeIndex = -1;
         let nextIndex = -1;
@@ -1207,10 +1496,16 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
             const totalBlockSecs = (activeItem.endMin - activeItem.startMin) * 60;
             const elapsedSecs = (currentMins - activeItem.startMin) * 60 + secs;
             const remainingSecs = totalBlockSecs - elapsedSecs;
+            const remMins = Math.ceil(remainingSecs / 60);
             const pct = Math.min(100, Math.max(0, (elapsedSecs / totalBlockSecs) * 100));
             
             document.getElementById('currentProgressBar').style.width = pct + "%";
-            document.getElementById('currentCountdown').innerText = `Remaining: ${Math.ceil(remainingSecs / 60)} mins`;
+            document.getElementById('currentCountdown').innerText = `Remaining: ${remMins} mins`;
+
+            // Update Mini HUD text lines
+            document.getElementById('miniTitle').innerText = activeItem.title;
+            document.getElementById('miniTimeRange').innerText = activeItem.timeRange;
+            document.getElementById('miniCountdown').innerText = `Remaining: ${remMins} mins`;
 
             if (lastNotifiedTitle !== activeItem.title) {
                 triggerActiveChime();
@@ -1222,6 +1517,11 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
             document.getElementById('currentSubtasks').innerHTML = "<li>No active scheduled blocks for current time.</li>";
             document.getElementById('currentProgressBar').style.width = "0%";
             document.getElementById('currentCountdown').innerText = "Remaining: --:--";
+
+            // Update Mini HUD text lines
+            document.getElementById('miniTitle').innerText = "Off Schedule / Free Time";
+            document.getElementById('miniTimeRange').innerText = "--:--";
+            document.getElementById('miniCountdown').innerText = "Remaining: --:--";
         }
 
         if (nextIndex !== -1 && nextIndex < scheduleData.length) {
@@ -1229,9 +1529,13 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
             const nextEl = document.getElementById(`timeline-item-${nextIndex}`);
             if (nextEl) nextEl.className = 'timeline-item next';
             document.getElementById('metricNext').innerText = `${nextItem.title}`;
+            document.getElementById('miniNext').innerText = `Next: ${nextItem.title}`;
         } else {
             document.getElementById('metricNext').innerText = "Shift Complete! 🎉";
+            document.getElementById('miniNext').innerText = "Next: Shift Complete";
         }
+
+        syncPipHud();
     }
 
     function renderDayStaticUI(dayData) {
@@ -1314,10 +1618,19 @@ PHASE 1: REST & RECOVERY (8:30 AM – 1:00 PM)
         }
         const m = Math.floor(eyeTimerSeconds / 60);
         const s = eyeTimerSeconds % 60;
-        document.getElementById('eyeTimerDisplay').innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        const formatted = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        document.getElementById('eyeTimerDisplay').innerText = formatted;
+        document.getElementById('miniEye').innerText = `Eye: ${formatted}`;
+        syncPipHud();
     }
 
-    function resetEyeTimer() { eyeTimerSeconds = 1200; }
+    function resetEyeTimer() {
+        eyeTimerSeconds = 1200;
+        document.getElementById('eyeTimerDisplay').innerText = "20:00";
+        document.getElementById('miniEye').innerText = "Eye: 20:00";
+        syncPipHud();
+    }
+
     function triggerEyeBreak() { triggerActiveChime(); }
 
     function triggerActiveChime() {
