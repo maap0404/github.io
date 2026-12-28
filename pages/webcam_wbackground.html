@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webcam Capture & Studio (JPEG) with Virtual Background</title>
+    <!-- MediaPipe Selfie Segmentation CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --bg: #f4f5f7;
+            --surface: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #d1d5db;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --success: #16a34a;
+            --success-hover: #15803d;
+            --warn: #eab308;
+            --warn-hover: #ca8a04;
+            --danger: #dc2626;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            margin: 20px;
+            background-color: var(--bg);
+            color: var(--text);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin: 0;
+            text-align: center;
+        }
+
+        .panel {
+            width: 100%;
+            max-width: 1440px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        }
+
+        .settings-bar {
+            display: flex;
+            gap: 12px 16px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .settings-bar label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .settings-bar select,
+        .settings-bar input[type="color"],
+        .settings-bar input[type="file"] {
+            padding: 7px 10px;
+            font-size: 0.92rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        .top-section {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+            width: 100%;
+            max-width: 1440px;
+        }
+
+        @media (max-width: 900px) {
+            .top-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .media-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .media-container label {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--muted);
+        }
+
+        .stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+            background-color: #000;
+        }
+
+        #previewCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        #previewCanvas.mirrored {
+            transform: scaleX(-1);
+        }
+
+        .flash-overlay {
+            position: absolute;
+            inset: 0;
+            background: #fff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 220ms ease-out;
+        }
+
+        .flash-overlay.active {
+            opacity: 0.85;
+            transition: none;
+        }
+
+        #videoElement {
+            display: none;
+        }
+
+        #photoDisplay {
+            background-color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        #photoDisplay img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: block;
+            border-radius: 6px;
+        }
+
+        #controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
+        button {
+            padding: 10px 18px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.2s ease, transform 0.08s ease;
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        #toggleCameraButton { background-color: var(--warn); color: #111827; }
+        #toggleCameraButton:hover:not(:disabled) { background-color: var(--warn-hover); }
+
+        #refreshCamerasBtn { background-color: #0891b2; color: #fff; padding: 8px 12px; font-size: 0.88rem; }
+        #refreshCamerasBtn:hover:not(:disabled) { background-color: #0e7490; }
+
+        #captureBtn { background-color: var(--accent); color: #fff; }
+        #captureBtn:hover:not(:disabled) { background-color: var(--accent-hover); }
+
+        #saveBtn { background-color: var(--success); color: #fff; display: none; }
+        #saveBtn:hover:not(:disabled) { background-color: var(--success-hover); }
+
+        #clearPhotoBtn,
+        #rotateLeftBtn,
+        #rotateRightBtn {
+            background-color: #4b5563;
+            color: #fff;
+            display: none;
+        }
+
+        #clearPhotoBtn:hover:not(:disabled),
+        #rotateLeftBtn:hover:not(:disabled),
+        #rotateRightBtn:hover:not(:disabled) {
+            background-color: #374151;
+        }
+
+        .slider-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background-color: var(--surface);
+            font-size: 0.9rem;
+        }
+
+        .slider-box input[type="range"] {
+            width: 110px;
+            cursor: pointer;
+        }
+
+        #warningBanner {
+            font-size: 0.92rem;
+            font-weight: 500;
+            color: var(--danger);
+            min-height: 1.3em;
+            text-align: center;
+            max-width: 1100px;
+        }
+
+        #statusBanner {
+            font-size: 0.88rem;
+            color: var(--muted);
+            min-height: 1.2em;
+            text-align: center;
+        }
+
+        #canvasElement {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Webcam Capture &amp; Studio</h1>
+
+    <div class="panel settings-bar">
+        <div class="control-group">
+            <label for="cameraSelect">Camera:</label>
+            <select id="cameraSelect">
+                <option value="">-- Select Camera --</option>
+            </select>
+            <button id="refreshCamerasBtn" type="button" title="Re-scan connected cameras">Refresh</button>
+        </div>
+
+        <div class="control-group">
+            <label for="bgModeSelect">Background:</label>
+            <select id="bgModeSelect">
+                <option value="none">None</option>
+                <option value="blur">Blur</option>
+                <option value="color">Solid Color</option>
+                <option value="image">Custom Image</option>
+            </select>
+            <input type="color" id="bgColorPicker" value="#2b6cb0" style="display: none;" title="Pick background color">
+            <input type="file" id="bgImageInput" accept="image/*" style="display: none;">
+        </div>
+
+        <div class="control-group">
+            <label for="modelSelect">Segmentation:</label>
+            <select id="modelSelect" title="MediaPipe model selection">
+                <option value="1" selected>Landscape (Fast)</option>
+                <option value="0">General</option>
+            </select>
+        </div>
+
+        <div class="slider-box" id="blurControl" style="display: none;">
+            <label for="blurSlider">Blur:</label>
+            <input type="range" id="blurSlider" min="4" max="32" value="14" step="1">
+            <span id="blurValue">14px</span>
+        </div>
+
+        <div class="control-group">
+            <label>
+                <input type="checkbox" id="mirrorPreviewCheckbox" checked>
+                Mirror Preview
+            </label>
+            <label>
+                <input type="checkbox" id="mirrorCaptureCheckbox">
+                Mirror Capture
+            </label>
+        </div>
+    </div>
+
+    <div class="top-section">
+        <div class="media-container">
+            <label>Live Preview</label>
+            <div class="stage">
+                <video id="videoElement" autoplay playsinline muted></video>
+                <canvas id="previewCanvas" class="mirrored"></canvas>
+                <div id="flashOverlay" class="flash-overlay"></div>
+            </div>
+        </div>
+
+        <div class="media-container">
+            <label>Captured Photo</label>
+            <div class="stage" id="photoDisplay">
+                <p>Your captured photo will appear here.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="warningBanner" role="alert" aria-live="polite"></div>
+    <div id="statusBanner" aria-live="polite"></div>
+
+    <div id="controls">
+        <button id="toggleCameraButton" type="button">Turn On Camera</button>
+        <button id="captureBtn" type="button" disabled>Take Picture</button>
+        <button id="saveBtn" type="button">Save Picture</button>
+        <button id="rotateLeftBtn" type="button">Rotate Left</button>
+        <button id="rotateRightBtn" type="button">Rotate Right</button>
+        <button id="clearPhotoBtn" type="button">Clear Photo</button>
+        <div class="slider-box">
+            <label for="zoomSlider">Zoom:</label>
+            <input type="range" id="zoomSlider" min="1" max="1" value="1" step="0.1" disabled>
+            <span id="zoomValue">N/A</span>
+        </div>
+    </div>
+
+    <canvas id="canvasElement"></canvas>
+
+    <script>
+        const video = document.getElementById('videoElement');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+        const flashOverlay = document.getElementById('flashOverlay');
+        const captureBtn = document.getElementById('captureBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const clearPhotoBtn = document.getElementById('clearPhotoBtn');
+        const canvas = document.getElementById('canvasElement');
+        const context = canvas.getContext('2d');
+        const photoDisplay = document.getElementById('photoDisplay');
+        const toggleCameraButton = document.getElementById('toggleCameraButton');
+        const refreshCamerasBtn = document.getElementById('refreshCamerasBtn');
+        const zoomSlider = document.getElementById('zoomSlider');
+        const zoomValueSpan = document.getElementById('zoomValue');
+        const rotateLeftBtn = document.getElementById('rotateLeftBtn');
+        const rotateRightBtn = document.getElementById('rotateRightBtn');
+        const cameraSelect = document.getElementById('cameraSelect');
+        const warningBanner = document.getElementById('warningBanner');
+        const statusBanner = document.getElementById('statusBanner');
+
+        const bgModeSelect = document.getElementById('bgModeSelect');
+        const bgColorPicker = document.getElementById('bgColorPicker');
+        const bgImageInput = document.getElementById('bgImageInput');
+        const modelSelect = document.getElementById('modelSelect');
+        const blurControl = document.getElementById('blurControl');
+        const blurSlider = document.getElementById('blurSlider');
+        const blurValueSpan = document.getElementById('blurValue');
+        const mirrorPreviewCheckbox = document.getElementById('mirrorPreviewCheckbox');
+        const mirrorCaptureCheckbox = document.getElementById('mirrorCaptureCheckbox');
+
+        // Offscreen canvases for clean segmentation & cover-fit blur
+        const maskCanvas = document.createElement('canvas');
+        const maskCtx = maskCanvas.getContext('2d');
+        const bgCanvas = document.createElement('canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        let capturedImageURL = null;
+        let currentStream = null;
+        let inactivityTimeout = null;
+        let retryDevicesTimeout = null;
+        let videoTrack = null;
+        let currentRotation = 0;
+        let capturedImageBitmap = null;
+        let animationFrameId = null;
+        let customBgImage = null;
+        let customBgObjectUrl = null;
+        let isProcessingFrame = false;
+        let isRenderingPhoto = false;
+        let streamSessionId = 0;
+        let pausedByVisibility = false;
+
+        const INACTIVITY_TIME = 5 * 60 * 1000;
+
+        const selfieSegmentation = new SelfieSegmentation({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
+        selfieSegmentation.setOptions({ modelSelection: 1 });
+        selfieSegmentation.onResults(onSegmentationResults);
+
+        function ensureCanvasSize(targetCanvas, width, height) {
+            if (targetCanvas.width !== width) targetCanvas.width = width;
+            if (targetCanvas.height !== height) targetCanvas.height = height;
+        }
+
+        function drawCoverImage(ctx, source, destWidth, destHeight) {
+            const srcWidth = source.videoWidth || source.naturalWidth || source.width;
+            const srcHeight = source.videoHeight || source.naturalHeight || source.height;
+            if (!srcWidth || !srcHeight) return;
+
+            const scale = Math.max(destWidth / srcWidth, destHeight / srcHeight);
+            const drawWidth = srcWidth * scale;
+            const drawHeight = srcHeight * scale;
+            const offsetX = (destWidth - drawWidth) / 2;
+            const offsetY = (destHeight - drawHeight) / 2;
+            ctx.drawImage(source, offsetX, offsetY, drawWidth, drawHeight);
+        }
+
+        function onSegmentationResults(results) {
+            if (!currentStream) {
+                isProcessingFrame = false;
+                return;
+            }
+
+            const width = results.image.width || previewCanvas.width;
+            const height = results.image.height || previewCanvas.height;
+            if (!width || !height) {
+                isProcessingFrame = false;
+                return;
+            }
+
+            ensureCanvasSize(previewCanvas, width, height);
+            ensureCanvasSize(maskCanvas, width, height);
+            ensureCanvasSize(bgCanvas, width, height);
+
+            const mode = bgModeSelect.value;
+
+            // Prepare background layer with aspect-ratio-preserving cover scaling
+            bgCtx.save();
+            bgCtx.clearRect(0, 0, width, height);
+            if (mode === 'blur') {
+                const blurPx = Number(blurSlider.value) || 14;
+                bgCtx.filter = `blur(${blurPx}px)`;
+                drawCoverImage(bgCtx, results.image, width, height);
+                bgCtx.filter = 'none';
+            } else if (mode === 'color') {
+                bgCtx.fillStyle = bgColorPicker.value;
+                bgCtx.fillRect(0, 0, width, height);
+            } else if (mode === 'image' && customBgImage) {
+                drawCoverImage(bgCtx, customBgImage, width, height);
+            } else {
+                drawCoverImage(bgCtx, results.image, width, height);
+            }
+            bgCtx.restore();
+
+            // Prepare foreground mask
+            maskCtx.save();
+            maskCtx.clearRect(0, 0, width, height);
+            maskCtx.drawImage(results.segmentationMask, 0, 0, width, height);
+            maskCtx.globalCompositeOperation = 'source-in';
+            maskCtx.drawImage(results.image, 0, 0, width, height);
+            maskCtx.restore();
+
+            // Composite background + segmented person
+            previewCtx.save();
+            previewCtx.clearRect(0, 0, width, height);
+            previewCtx.drawImage(bgCanvas, 0, 0, width, height);
+            previewCtx.drawImage(maskCanvas, 0, 0, width, height);
+            previewCtx.restore();
+
+            isProcessingFrame = false;
+        }
+
+        async function renderLoop(sessionId) {
+            if (!currentStream || sessionId !== streamSessionId) return;
+
+            if (!document.hidden && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+                if (bgModeSelect.value === 'none') {
+                    ensureCanvasSize(previewCanvas, video.videoWidth, video.videoHeight);
+                    previewCtx.drawImage(video, 0, 0, previewCanvas.width, previewCanvas.height);
+                } else if (!isProcessingFrame) {
+                    isProcessingFrame = true;
+                    try {
+                        await selfieSegmentation.send({ image: video });
+                    } catch (err) {
+                        console.error('Segmentation error:', err);
+                        isProcessingFrame = false;
+                    }
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(() => renderLoop(sessionId));
+        }
+
+        function setWarning(message = '') {
+            warningBanner.textContent = message;
+        }
+
+        function setStatus(message = '') {
+            statusBanner.textContent = message;
+        }
+
+        function resetInactivityTimer() {
+            clearTimeout(inactivityTimeout);
+            if (warningBanner.textContent.startsWith('Camera turned off automatically')) {
+                setWarning('');
+            }
+            if (currentStream) {
+                inactivityTimeout = setTimeout(() => {
+                    disableWebcam();
+                    setWarning('Camera turned off automatically due to 5 minutes of inactivity.');
+                }, INACTIVITY_TIME);
+            }
+        }
+
+        async function getCameraDevices(preferredDeviceId = null) {
+            try {
+                if (!navigator.mediaDevices?.enumerateDevices) return;
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                const previousSelection = preferredDeviceId ?? cameraSelect.value;
+
+                cameraSelect.innerHTML = '<option value="">-- Select Camera --</option>';
+                videoDevices.forEach((device, index) => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.textContent = device.label || `Camera ${index + 1}`;
+                    cameraSelect.appendChild(option);
+                });
+
+                if (previousSelection && videoDevices.some(d => d.deviceId === previousSelection)) {
+                    cameraSelect.value = previousSelection;
+                } else if (videoDevices.length === 1) {
+                    cameraSelect.value = videoDevices[0].deviceId;
+                }
+
+                if (window.location.protocol === 'file:' && videoDevices.length <= 1 && !currentStream) {
+                    setStatus('Tip: Browsers often hide secondary cameras on file:// URLs; use http://localhost for full device lists.');
+                }
+            } catch (error) {
+                console.error('Error enumerating devices:', error);
+            }
+        }
+
+        async function setZoom() {
+            if (!videoTrack || !videoTrack.getCapabilities?.().zoom) return;
+            const zoomFactor = parseFloat(zoomSlider.value);
+            zoomValueSpan.textContent = `${zoomFactor.toFixed(1)}x`;
+            try {
+                await videoTrack.applyConstraints({ advanced: [{ zoom: zoomFactor }] });
+                resetInactivityTimer();
+            } catch (error) {
+                console.error('Error applying zoom:', error);
+            }
+        }
+
+        async function openVideoStream(deviceId = null) {
+            const videoConstraints = {
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                ...(deviceId ? { deviceId: { exact: deviceId } } : {})
+            };
+
+            try {
+                return await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+            } catch (error) {
+                if (deviceId && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError')) {
+                    return await navigator.mediaDevices.getUserMedia({
+                        video: { deviceId: { ideal: deviceId } },
+                        audio: false
+                    });
+                }
+                throw error;
+            }
+        }
+
+        function waitForVideoReady(videoEl) {
+            if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+                return Promise.resolve();
+            }
+            return new Promise((resolve, reject) => {
+                const cleanup = () => {
+                    videoEl.removeEventListener('loadedmetadata', onLoaded);
+                    videoEl.removeEventListener('canplay', onLoaded);
+                    videoEl.removeEventListener('error', onError);
+                };
+                const onLoaded = () => {
+                    cleanup();
+                    resolve();
+                };
+                const onError = (e) => {
+                    cleanup();
+                    reject(e);
+                };
+                videoEl.addEventListener('loadedmetadata', onLoaded, { once: true });
+                videoEl.addEventListener('canplay', onLoaded, { once: true });
+                videoEl.addEventListener('error', onError, { once: true });
+            });
+        }
+
+        function formatCameraError(error) {
+            switch (error?.name) {
+                case 'NotAllowedError':
+                case 'PermissionDeniedError':
+                    return 'Camera permission was denied. Allow camera access in your browser settings and try again.';
+                case 'NotFoundError':
+                case 'DevicesNotFoundError':
+                    return 'No camera was found on this device.';
+                case 'NotReadableError':
+                case 'TrackStartError':
+                    return 'The camera is already in use by another app or browser tab.';
+                default:
+                    return error?.message || 'Could not access webcam.';
+            }
+        }
+
+        async function enableWebcam(deviceId = null) {
+            const sessionId = ++streamSessionId;
+            clearTimeout(retryDevicesTimeout);
+            setWarning('');
+            setStatus('Starting camera...');
+
+            try {
+                if (currentStream) {
+                    cancelAnimationFrame(animationFrameId);
+                    currentStream.getTracks().forEach(track => track.stop());
+                    currentStream = null;
+                    videoTrack = null;
+                }
+
+                const stream = await openVideoStream(deviceId);
+                if (sessionId !== streamSessionId) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+
+                video.srcObject = stream;
+                currentStream = stream;
+                videoTrack = stream.getVideoTracks()[0] || null;
+                isProcessingFrame = false;
+
+                await waitForVideoReady(video);
+                try {
+                    await video.play();
+                } catch (playErr) {
+                    console.warn('video.play() warning:', playErr);
+                }
+
+                const activeDeviceId = videoTrack?.getSettings?.().deviceId || '';
+                await getCameraDevices(activeDeviceId);
+                if (activeDeviceId) {
+                    cameraSelect.value = activeDeviceId;
+                }
+
+                retryDevicesTimeout = setTimeout(() => {
+                    if (sessionId === streamSessionId && currentStream) {
+                        getCameraDevices(activeDeviceId);
+                    }
+                }, 600);
+
+                toggleCameraButton.textContent = 'Turn Off Camera';
+                captureBtn.disabled = false;
+                currentRotation = 0;
+
+                const caps = videoTrack?.getCapabilities?.();
+                if (caps?.zoom) {
+                    const settings = videoTrack.getSettings();
+                    zoomSlider.min = caps.zoom.min;
+                    zoomSlider.max = caps.zoom.max;
+                    zoomSlider.step = caps.zoom.step || 0.1;
+                    zoomSlider.value = settings.zoom ?? caps.zoom.min;
+                    zoomValueSpan.textContent = `${parseFloat(zoomSlider.value).toFixed(1)}x`;
+                    zoomSlider.disabled = false;
+                } else {
+                    zoomSlider.disabled = true;
+                    zoomValueSpan.textContent = 'N/A';
+                }
+
+                const { width, height } = videoTrack?.getSettings?.() || {};
+                setStatus(width && height ? `Live: ${width}×${height}` : 'Live');
+
+                cancelAnimationFrame(animationFrameId);
+                renderLoop(sessionId);
+                resetInactivityTimer();
+            } catch (error) {
+                if (sessionId !== streamSessionId) return;
+                console.error('Webcam error:', error);
+                disableWebcam({ preservePhoto: true });
+                setWarning(formatCameraError(error));
+                setStatus('');
+            }
+        }
+
+        function releaseCapturedBitmap() {
+            if (capturedImageBitmap) {
+                capturedImageBitmap.close();
+                capturedImageBitmap = null;
+            }
+            capturedImageURL = null;
+        }
+
+        function clearPhotoUI() {
+            releaseCapturedBitmap();
+            currentRotation = 0;
+            photoDisplay.innerHTML = '<p>Your captured photo will appear here.</p>';
+            saveBtn.style.display = 'none';
+            rotateLeftBtn.style.display = 'none';
+            rotateRightBtn.style.display = 'none';
+            clearPhotoBtn.style.display = 'none';
+        }
+
+        function disableWebcam({ preservePhoto = false } = {}) {
+            streamSessionId++;
+            clearTimeout(inactivityTimeout);
+            clearTimeout(retryDevicesTimeout);
+
+            if (currentStream) {
+                cancelAnimationFrame(animationFrameId);
+                currentStream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                currentStream = null;
+                videoTrack = null;
+                isProcessingFrame = false;
+            }
+
+            previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            toggleCameraButton.textContent = 'Turn On Camera';
+            captureBtn.disabled = true;
+            zoomSlider.disabled = true;
+            zoomValueSpan.textContent = 'N/A';
+            setStatus('Camera off');
+
+            if (!preservePhoto) {
+                clearPhotoUI();
+            }
+        }
+
+        function normalizeRotation(deg) {
+            return ((deg % 360) + 360) % 360;
+        }
+
+        async function drawAndDisplayImage() {
+            if (!capturedImageBitmap || isRenderingPhoto) return;
+            isRenderingPhoto = true;
+
+            try {
+                const isRotated90or270 = currentRotation === 90 || currentRotation === 270;
+                canvas.width = isRotated90or270 ? capturedImageBitmap.height : capturedImageBitmap.width;
+                canvas.height = isRotated90or270 ? capturedImageBitmap.width : capturedImageBitmap.height;
+
+                context.save();
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                context.translate(canvas.width / 2, canvas.height / 2);
+                context.rotate((currentRotation * Math.PI) / 180);
+                context.drawImage(
+                    capturedImageBitmap,
+                    -capturedImageBitmap.width / 2,
+                    -capturedImageBitmap.height / 2
+                );
+                context.restore();
+
+                capturedImageURL = canvas.toDataURL('image/jpeg', 0.95);
+                const img = document.createElement('img');
+                img.src = capturedImageURL;
+                img.alt = 'Captured webcam photo';
+                photoDisplay.innerHTML = '';
+                photoDisplay.appendChild(img);
+            } finally {
+                isRenderingPhoto = false;
+            }
+        }
+
+        function triggerShutterFlash() {
+            flashOverlay.classList.add('active');
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    flashOverlay.classList.remove('active');
+                });
+            });
+        }
+
+        function revokeCustomBgUrl() {
+            if (customBgObjectUrl) {
+                URL.revokeObjectURL(customBgObjectUrl);
+                customBgObjectUrl = null;
+            }
+        }
+
+        // Event listeners
+        bgModeSelect.addEventListener('change', () => {
+            const mode = bgModeSelect.value;
+            bgColorPicker.style.display = mode === 'color' ? 'inline-block' : 'none';
+            bgImageInput.style.display = mode === 'image' ? 'inline-block' : 'none';
+            blurControl.style.display = mode === 'blur' ? 'inline-flex' : 'none';
+            resetInactivityTimer();
+        });
+
+        modelSelect.addEventListener('change', () => {
+            selfieSegmentation.setOptions({ modelSelection: Number(modelSelect.value) });
+            resetInactivityTimer();
+        });
+
+        blurSlider.addEventListener('input', () => {
+            blurValueSpan.textContent = `${blurSlider.value}px`;
+            resetInactivityTimer();
+        });
+
+        mirrorPreviewCheckbox.addEventListener('change', () => {
+            previewCanvas.classList.toggle('mirrored', mirrorPreviewCheckbox.checked);
+        });
+
+        bgImageInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            revokeCustomBgUrl();
+            const nextUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                customBgObjectUrl = nextUrl;
+                customBgImage = img;
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(nextUrl);
+                setWarning('Could not load the selected background image.');
+            };
+            img.src = nextUrl;
+        });
+
+        navigator.mediaDevices?.addEventListener('devicechange', async () => {
+            const activeDeviceId = videoTrack?.getSettings?.().deviceId || null;
+            await getCameraDevices(activeDeviceId);
+        });
+
+        refreshCamerasBtn.addEventListener('click', async () => {
+            const activeDeviceId = videoTrack?.getSettings?.().deviceId || null;
+            await getCameraDevices(activeDeviceId);
+        });
+
+        captureBtn.addEventListener('click', async () => {
+            if (!currentStream || !previewCanvas.width || !previewCanvas.height) return;
+
+            triggerShutterFlash();
+            releaseCapturedBitmap();
+
+            canvas.width = previewCanvas.width;
+            canvas.height = previewCanvas.height;
+
+            context.save();
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            if (mirrorCaptureCheckbox.checked) {
+                context.translate(canvas.width, 0);
+                context.scale(-1, 1);
+            }
+            context.drawImage(previewCanvas, 0, 0, canvas.width, canvas.height);
+            context.restore();
+
+            capturedImageBitmap = await createImageBitmap(canvas);
+            currentRotation = 0;
+            await drawAndDisplayImage();
+
+            saveBtn.style.display = 'inline-block';
+            rotateLeftBtn.style.display = 'inline-block';
+            rotateRightBtn.style.display = 'inline-block';
+            clearPhotoBtn.style.display = 'inline-block';
+            resetInactivityTimer();
+        });
+
+        saveBtn.addEventListener('click', () => {
+            if (!capturedImageURL) return;
+            const a = document.createElement('a');
+            a.href = capturedImageURL;
+            a.download = `webcam_${new Date().toISOString().slice(0, 19).replace(/[-T:]/g, '')}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            resetInactivityTimer();
+        });
+
+        clearPhotoBtn.addEventListener('click', () => {
+            clearPhotoUI();
+            resetInactivityTimer();
+        });
+
+        toggleCameraButton.addEventListener('click', () => {
+            if (currentStream) {
+                disableWebcam();
+            } else {
+                enableWebcam(cameraSelect.value || null);
+            }
+        });
+
+        cameraSelect.addEventListener('change', () => {
+            if (cameraSelect.value) {
+                enableWebcam(cameraSelect.value);
+            }
+        });
+
+        zoomSlider.addEventListener('input', setZoom);
+
+        rotateLeftBtn.addEventListener('click', async () => {
+            currentRotation = normalizeRotation(currentRotation - 90);
+            await drawAndDisplayImage();
+            resetInactivityTimer();
+        });
+
+        rotateRightBtn.addEventListener('click', async () => {
+            currentRotation = normalizeRotation(currentRotation + 90);
+            await drawAndDisplayImage();
+            resetInactivityTimer();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && currentStream) {
+                pausedByVisibility = true;
+                cancelAnimationFrame(animationFrameId);
+                isProcessingFrame = false;
+            } else if (!document.hidden && pausedByVisibility && currentStream) {
+                pausedByVisibility = false;
+                renderLoop(streamSessionId);
+                resetInactivityTimer();
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            revokeCustomBgUrl();
+            releaseCapturedBitmap();
+            disableWebcam();
+        });
+
+        ['mousemove', 'keydown', 'click', 'scroll'].forEach(eventType => {
+            document.addEventListener(eventType, () => {
+                if (currentStream) resetInactivityTimer();
+            }, { passive: true });
+        });
+
+        (async function init() {
+            await getCameraDevices();
+            await enableWebcam(cameraSelect.value || null);
+        })();
+    </script>
+</body>
+</html>

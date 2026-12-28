@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Savings Goal Trend Tracker & Simulator</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+      cursor: pointer;
+    }
+    .dark input[type="range"] {
+      background: #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+    .table-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .dark .table-scroll::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-none">
+    <div class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastMessage">Updated</span>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+
+  <!-- 1. Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight truncate">Savings Goal Trend Tracker</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Project balance growth, expenses, interest, and exact goal reach date</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="openExpensesBtn" type="button" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 shadow-sm transition-all cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m16 0a8 8 0 11-16 0 8 8 0 0116 0z" />
+          </svg>
+          <span>Expenses</span>
+          <span id="expensesBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-rose-600 text-white">0</span>
+        </button>
+
+        <button id="openSetupBtn" type="button" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-brand-600 text-white hover:bg-brand-700 shadow-sm hover:shadow transition-all cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          <span class="hidden sm:inline">Setup Values</span>
+          <span class="sm:hidden">Setup</span>
+        </button>
+
+        <button id="themeToggleBtn" type="button" aria-label="Toggle light or dark mode" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+          <svg id="sunIcon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-10h-1M4.34 12h-1m15.07 6.07l-.71-.71M6.34 6.34l-.71-.71m12.73 0l-.71.71M6.34 17.66l-.71.71M12 8a4 4 0 100 8 4 4 0 000-8z" />
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Clickable Summary Pill Bar -->
+  <div class="bg-white/60 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center gap-2">
+      <span class="text-xs font-medium text-slate-400 dark:text-slate-500 mr-1">Active Setup:</span>
+      <button type="button" data-open-setup class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer">
+        <span class="text-slate-400 dark:text-slate-500">Start:</span>
+        <span id="pillStartDate" class="font-semibold">Dec 22, 2026</span>
+      </button>
+      <button type="button" data-open-setup class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer">
+        <span class="text-slate-400 dark:text-slate-500">Starting:</span>
+        <span id="pillStartVal" class="font-semibold">$0</span>
+      </button>
+      <button type="button" data-open-setup class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer">
+        <span class="text-slate-400 dark:text-slate-500">Save:</span>
+        <span id="pillQtySave" class="font-semibold">$2,250 / mo</span>
+      </button>
+      <button type="button" data-open-setup class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer">
+        <span class="text-slate-400 dark:text-slate-500">Goal:</span>
+        <span id="pillGoal" class="font-semibold">$100,000</span>
+      </button>
+      <button type="button" data-open-setup class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer">
+        <span class="text-slate-400 dark:text-slate-500">APY:</span>
+        <span id="pillRate" class="font-semibold">4.0%</span>
+      </button>
+      <button type="button" data-open-setup class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer">
+        <span class="text-slate-400 dark:text-slate-500">Horizon:</span>
+        <span id="pillMonths" class="font-semibold">24 mo</span>
+      </button>
+      <button id="pillExpensesBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25 transition-colors cursor-pointer">
+        <span class="text-rose-500/80 dark:text-rose-400/80">Expenses:</span>
+        <span id="pillExpenses" class="font-semibold">None</span>
+      </button>
+      <span id="storageStatusBadge" class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span>Saved locally</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 3. KPI Dashboard (4 Cards) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Final Projected Balance</p>
+        <p id="kpiFinalBalance" class="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">$0</p>
+        <p id="kpiFinalDate" class="mt-1 text-xs text-slate-500 dark:text-slate-400">As of —</p>
+        <p id="kpiBaselineNote" class="mt-1 text-xs text-amber-600 dark:text-amber-400 hidden">Baseline (no expenses): $0</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Target Goal</p>
+        <p id="kpiGoal" class="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">$100,000</p>
+        <div class="mt-3 w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+          <div id="kpiProgressBar" class="bg-brand-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="kpiProgressText" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">0% reached</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p id="kpiGapLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Gap to Goal</p>
+        <p id="kpiGapValue" class="mt-2 text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400">$0</p>
+        <p id="kpiGapSub" class="mt-1 text-xs text-slate-500 dark:text-slate-400">At end of horizon</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Est. Goal Reach Date</p>
+        <p id="kpiReachDate" class="mt-2 text-xl sm:text-2xl font-bold text-brand-600 dark:text-brand-400 leading-tight">—</p>
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span id="kpiReachDuration" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">—</span>
+          <button id="fitGoalBtn" type="button" class="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 underline underline-offset-2 cursor-pointer">
+            Fit to Goal Date
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Interactive Chart.js Line Chart -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base font-semibold">Projected Savings Trend</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Hover or tap any point to inspect date, balance, principal, interest, and expenses</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="togglePrincipalBtn" type="button" aria-pressed="true" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-300">
+            Show Principal Line
+          </button>
+          <button id="toggleBaselineBtn" type="button" aria-pressed="true" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300">
+            Show Baseline (No Expenses)
+          </button>
+        </div>
+      </div>
+      <div class="relative w-full h-80 sm:h-96">
+        <canvas id="savingsChart"></canvas>
+      </div>
+    </section>
+
+    <!-- 7. Month-by-Month Breakdown Table -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">Month-by-Month Breakdown</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Detailed cash flow schedule including starting balance, contributions, expenses, and interest</p>
+        </div>
+        <button id="downloadCsvBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 text-sm font-medium transition-colors cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          Download CSV
+        </button>
+      </div>
+
+      <div class="overflow-x-auto max-h-96 overflow-y-auto table-scroll">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+            <tr>
+              <th class="px-4 py-3 whitespace-nowrap">Month #</th>
+              <th class="px-4 py-3 whitespace-nowrap">Date</th>
+              <th class="px-4 py-3 text-right whitespace-nowrap">Starting Balance</th>
+              <th class="px-4 py-3 text-right whitespace-nowrap">Contribution</th>
+              <th class="px-4 py-3 text-right whitespace-nowrap">Expenses</th>
+              <th class="px-4 py-3 text-right whitespace-nowrap">Interest Earned</th>
+              <th class="px-4 py-3 text-right whitespace-nowrap">Ending Balance</th>
+            </tr>
+          </thead>
+          <tbody id="breakdownBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 5. Setup Values Modal Popup -->
+  <div id="setupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="setupModalTitle">
+    <div id="setupBackdrop" class="absolute inset-0 bg-slate-900/50 dark:bg-slate-950/70 backdrop-blur-sm opacity-0 transition-opacity duration-200"></div>
+
+    <div id="setupPanel" class="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl transform scale-95 opacity-0 transition-all duration-200 flex flex-col max-h-[90vh] overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+          </div>
+          <div>
+            <h2 id="setupModalTitle" class="text-base font-bold leading-tight">Setup Values</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Adjust your savings plan, preview live, or back up/restore JSON</p>
+          </div>
+        </div>
+        <button id="closeSetupBtn" type="button" aria-label="Close setup modal" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-3 bg-brand-50/70 dark:bg-brand-500/10 border-b border-brand-100 dark:border-brand-500/20 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-300">Live Draft Preview</span>
+          <p class="text-xs text-slate-600 dark:text-slate-300">Updates as you adjust values</p>
+        </div>
+        <div class="flex items-center gap-6">
+          <div class="text-right">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Final Balance</p>
+            <p id="setupPreviewFinal" class="text-base font-bold text-slate-900 dark:text-white">$0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Est. Goal Date</p>
+            <p id="setupPreviewGoalDate" class="text-base font-bold text-brand-700 dark:text-brand-300">—</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-5 overflow-y-auto space-y-5 table-scroll">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label for="startDateInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Start Date</label>
+            <input id="startDateInput" type="date" value="2026-12-22" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none" />
+          </div>
+          <div class="space-y-1.5">
+            <label for="frequencySelect" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Contribution Frequency</label>
+            <select id="frequencySelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none cursor-pointer">
+              <option value="monthly" selected>Monthly (12x / year)</option>
+              <option value="biweekly">Bi-weekly (26x / year)</option>
+              <option value="weekly">Weekly (52x / year)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="startValInput" class="text-sm font-medium text-slate-700 dark:text-slate-300">Starting Value</label>
+            <div class="relative w-36">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+              <input id="startValInput" type="number" min="0" max="500000" step="250" value="0" class="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none" />
+            </div>
+          </div>
+          <input id="startValSlider" type="range" min="0" max="100000" step="250" value="0" class="w-full" />
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="qtySaveInput" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <span id="freqLabel">Monthly</span> Contribution
+            </label>
+            <div class="relative w-36">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+              <input id="qtySaveInput" type="number" min="0" max="50000" step="50" value="2250" class="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none" />
+            </div>
+          </div>
+          <input id="qtySaveSlider" type="range" min="0" max="10000" step="50" value="2250" class="w-full" />
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="goalInput" class="text-sm font-medium text-slate-700 dark:text-slate-300">Target Goal</label>
+            <div class="relative w-36">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+              <input id="goalInput" type="number" min="1000" max="5000000" step="500" value="100000" class="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none" />
+            </div>
+          </div>
+          <input id="goalSlider" type="range" min="1000" max="250000" step="1000" value="100000" class="w-full" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="rateInput" class="text-sm font-medium text-slate-700 dark:text-slate-300">Annual APY</label>
+              <div class="relative w-24">
+                <input id="rateInput" type="number" min="0" max="20" step="0.1" value="4.0" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span>
+              </div>
+            </div>
+            <input id="rateSlider" type="range" min="0" max="12" step="0.1" value="4.0" class="w-full" />
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="monthsInput" class="text-sm font-medium text-slate-700 dark:text-slate-300">Months to Project</label>
+              <div class="relative w-24">
+                <input id="monthsInput" type="number" min="6" max="120" step="1" value="24" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-right text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+            </div>
+            <input id="monthsSlider" type="range" min="6" max="120" step="1" value="24" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>6 mo</span>
+              <span>60 mo</span>
+              <span>120 mo</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Storage & Backup Section -->
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Browser Storage &amp; Backup</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Auto-saves changes to <code class="text-slate-700 dark:text-slate-200">localStorage</code>. Export/import JSON to move between devices.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="exportJsonBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+              Export JSON
+            </button>
+            <button id="importJsonBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+              Import JSON
+            </button>
+            <button id="clearSavedBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 transition-colors cursor-pointer">
+              Clear Saved Data
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-3">
+        <button id="resetSetupBtn" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+          Reset Defaults
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancelSetupBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+            Cancel
+          </button>
+          <button id="applySetupBtn" type="button" class="px-5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-brand-600 text-white hover:bg-brand-700 shadow-sm transition-colors cursor-pointer">
+            Apply &amp; Update
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Expenses Modal Popup -->
+  <div id="expensesModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="expensesModalTitle">
+    <div id="expensesBackdrop" class="absolute inset-0 bg-slate-900/50 dark:bg-slate-950/70 backdrop-blur-sm opacity-0 transition-opacity duration-200"></div>
+
+    <div id="expensesPanel" class="relative w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl transform scale-95 opacity-0 transition-all duration-200 flex flex-col max-h-[90vh] overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m16 0a8 8 0 11-16 0 8 8 0 0116 0z" />
+            </svg>
+          </div>
+          <div>
+            <h2 id="expensesModalTitle" class="text-base font-bold leading-tight">Expenses Manager</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Deduct monthly recurring or one-time eventual expenses from your savings trend</p>
+          </div>
+        </div>
+        <button id="closeExpensesBtn" type="button" aria-label="Close expenses modal" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 pt-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-900/50">
+        <button id="tabRecurringBtn" type="button" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 transition-colors cursor-pointer">
+          Monthly Recurring <span id="tabRecurringCount" class="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-500/20">0</span>
+        </button>
+        <button id="tabEventualBtn" type="button" class="px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer">
+          Eventual One-Time <span id="tabEventualCount" class="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">0</span>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 overflow-y-auto flex-1 space-y-5 table-scroll">
+        <div id="tabRecurringPanel" class="space-y-5">
+          <form id="addRecurringForm" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Add Monthly Recurring Expense</p>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-5">
+                <label for="recNameInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Name</label>
+                <input id="recNameInput" type="text" required placeholder="e.g., Car Insurance, Rent" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+              <div class="sm:col-span-3">
+                <label for="recAmountInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Amount ($/mo)</label>
+                <input id="recAmountInput" type="number" required min="1" step="1" placeholder="250" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="recStartMonthInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Start Mo (opt)</label>
+                <input id="recStartMonthInput" type="number" min="1" max="120" placeholder="1" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="recEndMonthInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">End Mo (opt)</label>
+                <input id="recEndMonthInput" type="number" min="1" max="120" placeholder="All" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs text-slate-500 dark:text-slate-400">Active recurring subtotal: <strong id="recSubtotal" class="text-rose-600 dark:text-rose-400">$0/mo</strong></span>
+              <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-xs font-semibold transition-colors cursor-pointer">
+                + Add Recurring
+              </button>
+            </div>
+          </form>
+
+          <div id="recurringList" class="space-y-2"></div>
+        </div>
+
+        <div id="tabEventualPanel" class="hidden space-y-5">
+          <form id="addEventualForm" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Add Eventual One-Time Expense</p>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-5">
+                <label for="evNameInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Name</label>
+                <input id="evNameInput" type="text" required placeholder="e.g., Vacation, Laptop" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+              <div class="sm:col-span-3">
+                <label for="evAmountInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Amount ($)</label>
+                <input id="evAmountInput" type="number" required min="1" step="1" placeholder="1500" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+              <div class="sm:col-span-4">
+                <label for="evDateInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Target Date</label>
+                <input id="evDateInput" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs text-slate-500 dark:text-slate-400">Active eventual total: <strong id="evSubtotal" class="text-rose-600 dark:text-rose-400">$0</strong></span>
+              <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-xs font-semibold transition-colors cursor-pointer">
+                + Add Eventual
+              </button>
+            </div>
+          </form>
+
+          <div id="eventualList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <div>
+            <span class="text-slate-500 dark:text-slate-400">With Expenses:</span>
+            <strong id="expPreviewFinal" class="ml-1 text-slate-900 dark:text-white">$0</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 dark:text-slate-400">Baseline:</span>
+            <strong id="expPreviewBaseline" class="ml-1 text-amber-600 dark:text-amber-400">$0</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 dark:text-slate-400">Goal Date:</span>
+            <strong id="expPreviewGoalDate" class="ml-1 text-brand-600 dark:text-brand-400">—</strong>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button id="cancelExpensesBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+            Cancel
+          </button>
+          <button id="applyExpensesBtn" type="button" class="px-5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-brand-600 text-white hover:bg-brand-700 shadow-sm transition-colors cursor-pointer">
+            Apply &amp; Update
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // ============================================================
+      // 1. Constants & Application State
+      // ============================================================
+      const STORAGE_KEY = 'savings_goal_trend_tracker_v1';
+
+      const DEFAULTS = {
+        startDate: '2026-12-22',
+        frequency: 'monthly',
+        startVal: 0,
+        qtySave: 2250,
+        goal: 100000,
+        rate: 4.0,
+        months: 24
+      };
+
+      const FREQ_CONFIG = {
+        monthly:  { periodsPerYear: 12, label: 'Monthly', short: 'mo' },
+        biweekly: { periodsPerYear: 26, label: 'Bi-weekly', short: '2 wk' },
+        weekly:   { periodsPerYear: 52, label: 'Weekly', short: 'wk' }
+      };
+
+      let appliedState = { ...DEFAULTS };
+      let appliedRecurring = [];
+      let appliedEventual = [];
+      let draftRecurring = [];
+      let draftEventual = [];
+      let nextExpenseId = 1;
+
+      let showPrincipal = true;
+      let showBaseline = true;
+      let isDarkTheme = false;
+      let savingsChart = null;
+      let currentSchedule = [];
+      let lastEstimatedMonthsToGoal = null;
+      let toastTimer = null;
+
+      // ============================================================
+      // 2. Cached DOM Elements
+      // ============================================================
+      const el = {
+        openSetupBtn: document.getElementById('openSetupBtn'),
+        openExpensesBtn: document.getElementById('openExpensesBtn'),
+        expensesBadge: document.getElementById('expensesBadge'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        sunIcon: document.getElementById('sunIcon'),
+        moonIcon: document.getElementById('moonIcon'),
+        pillStartDate: document.getElementById('pillStartDate'),
+        pillStartVal: document.getElementById('pillStartVal'),
+        pillQtySave: document.getElementById('pillQtySave'),
+        pillGoal: document.getElementById('pillGoal'),
+        pillRate: document.getElementById('pillRate'),
+        pillMonths: document.getElementById('pillMonths'),
+        pillExpensesBtn: document.getElementById('pillExpensesBtn'),
+        pillExpenses: document.getElementById('pillExpenses'),
+        storageStatusBadge: document.getElementById('storageStatusBadge'),
+        kpiFinalBalance: document.getElementById('kpiFinalBalance'),
+        kpiFinalDate: document.getElementById('kpiFinalDate'),
+        kpiBaselineNote: document.getElementById('kpiBaselineNote'),
+        kpiGoal: document.getElementById('kpiGoal'),
+        kpiProgressBar: document.getElementById('kpiProgressBar'),
+        kpiProgressText: document.getElementById('kpiProgressText'),
+        kpiGapLabel: document.getElementById('kpiGapLabel'),
+        kpiGapValue: document.getElementById('kpiGapValue'),
+        kpiGapSub: document.getElementById('kpiGapSub'),
+        kpiReachDate: document.getElementById('kpiReachDate'),
+        kpiReachDuration: document.getElementById('kpiReachDuration'),
+        fitGoalBtn: document.getElementById('fitGoalBtn'),
+        togglePrincipalBtn: document.getElementById('togglePrincipalBtn'),
+        toggleBaselineBtn: document.getElementById('toggleBaselineBtn'),
+        savingsChartCanvas: document.getElementById('savingsChart'),
+        breakdownBody: document.getElementById('breakdownBody'),
+        downloadCsvBtn: document.getElementById('downloadCsvBtn'),
+        setupModal: document.getElementById('setupModal'),
+        setupBackdrop: document.getElementById('setupBackdrop'),
+        setupPanel: document.getElementById('setupPanel'),
+        closeSetupBtn: document.getElementById('closeSetupBtn'),
+        cancelSetupBtn: document.getElementById('cancelSetupBtn'),
+        resetSetupBtn: document.getElementById('resetSetupBtn'),
+        applySetupBtn: document.getElementById('applySetupBtn'),
+        setupPreviewFinal: document.getElementById('setupPreviewFinal'),
+        setupPreviewGoalDate: document.getElementById('setupPreviewGoalDate'),
+        startDateInput: document.getElementById('startDateInput'),
+        frequencySelect: document.getElementById('frequencySelect'),
+        freqLabel: document.getElementById('freqLabel'),
+        startValInput: document.getElementById('startValInput'),
+        startValSlider: document.getElementById('startValSlider'),
+        qtySaveInput: document.getElementById('qtySaveInput'),
+        qtySaveSlider: document.getElementById('qtySaveSlider'),
+        goalInput: document.getElementById('goalInput'),
+        goalSlider: document.getElementById('goalSlider'),
+        rateInput: document.getElementById('rateInput'),
+        rateSlider: document.getElementById('rateSlider'),
+        monthsInput: document.getElementById('monthsInput'),
+        monthsSlider: document.getElementById('monthsSlider'),
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        importJsonBtn: document.getElementById('importJsonBtn'),
+        importJsonInput: document.getElementById('importJsonInput'),
+        clearSavedBtn: document.getElementById('clearSavedBtn'),
+        expensesModal: document.getElementById('expensesModal'),
+        expensesBackdrop: document.getElementById('expensesBackdrop'),
+        expensesPanel: document.getElementById('expensesPanel'),
+        closeExpensesBtn: document.getElementById('closeExpensesBtn'),
+        cancelExpensesBtn: document.getElementById('cancelExpensesBtn'),
+        applyExpensesBtn: document.getElementById('applyExpensesBtn'),
+        tabRecurringBtn: document.getElementById('tabRecurringBtn'),
+        tabEventualBtn: document.getElementById('tabEventualBtn'),
+        tabRecurringCount: document.getElementById('tabRecurringCount'),
+        tabEventualCount: document.getElementById('tabEventualCount'),
+        tabRecurringPanel: document.getElementById('tabRecurringPanel'),
+        tabEventualPanel: document.getElementById('tabEventualPanel'),
+        addRecurringForm: document.getElementById('addRecurringForm'),
+        recNameInput: document.getElementById('recNameInput'),
+        recAmountInput: document.getElementById('recAmountInput'),
+        recStartMonthInput: document.getElementById('recStartMonthInput'),
+        recEndMonthInput: document.getElementById('recEndMonthInput'),
+        recSubtotal: document.getElementById('recSubtotal'),
+        recurringList: document.getElementById('recurringList'),
+        addEventualForm: document.getElementById('addEventualForm'),
+        evNameInput: document.getElementById('evNameInput'),
+        evAmountInput: document.getElementById('evAmountInput'),
+        evDateInput: document.getElementById('evDateInput'),
+        evSubtotal: document.getElementById('evSubtotal'),
+        eventualList: document.getElementById('eventualList'),
+        expPreviewFinal: document.getElementById('expPreviewFinal'),
+        expPreviewBaseline: document.getElementById('expPreviewBaseline'),
+        expPreviewGoalDate: document.getElementById('expPreviewGoalDate'),
+        toast: document.getElementById('toast'),
+        toastMessage: document.getElementById('toastMessage')
+      };
+
+      // ============================================================
+      // 3. Formatting & Date Helpers
+      // ============================================================
+      const currencyFmt = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 0
+      });
+
+      const currencyExactFmt = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      function parseLocalDate(isoStr) {
+        if (!isoStr || typeof isoStr !== 'string') return new Date(2026, 11, 22);
+        const [y, m, d] = isoStr.split('-').map(Number);
+        return new Date(y || 2026, (m || 1) - 1, d || 1);
+      }
+
+      function addMonths(date, count) {
+        const d = new Date(date.getTime());
+        const targetDay = d.getDate();
+        d.setMonth(d.getMonth() + count);
+        if (d.getDate() < targetDay) {
+          d.setDate(0);
+        }
+        return d;
+      }
+
+      function formatFullDate(date) {
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function formatMonthYear(date) {
+        return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      }
+
+      function formatIsoDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(message) {
+        el.toastMessage.textContent = message;
+        el.toast.classList.remove('hidden');
+        void el.toast.offsetWidth;
+        el.toast.classList.remove('translate-y-2', 'opacity-0');
+        el.toast.classList.add('translate-y-0', 'opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('translate-y-0', 'opacity-100');
+          el.toast.classList.add('translate-y-2', 'opacity-0');
+          setTimeout(() => el.toast.classList.add('hidden'), 300);
+        }, 2500);
+      }
+
+      // ============================================================
+      // 4. LocalStorage Persistence & JSON Backup/Restore
+      // ============================================================
+      function setStorageBadge(text, mode = 'ok') {
+        const span = el.storageStatusBadge.querySelector('span:last-child');
+        const dot = el.storageStatusBadge.querySelector('span:first-child');
+        if (span) span.textContent = text;
+        if (mode === 'warn') {
+          el.storageStatusBadge.className = 'ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+          if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        } else {
+          el.storageStatusBadge.className = 'ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+          if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        }
+      }
+
+      function buildPayload() {
+        return {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          state: { ...appliedState },
+          recurringExpenses: appliedRecurring.map((e) => ({ ...e })),
+          eventualExpenses: appliedEventual.map((e) => ({ ...e })),
+          preferences: {
+            showPrincipal,
+            showBaseline,
+            isDarkTheme
+          }
+        };
+      }
+
+      function saveToStorage() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPayload()));
+          setStorageBadge('Saved locally', 'ok');
+        } catch (err) {
+          console.warn('localStorage save failed:', err);
+          setStorageBadge('Storage unavailable', 'warn');
+        }
+      }
+
+      function sanitizeState(raw) {
+        if (!raw || typeof raw !== 'object') return { ...DEFAULTS };
+        const freq = Object.prototype.hasOwnProperty.call(FREQ_CONFIG, raw.frequency) ? raw.frequency : DEFAULTS.frequency;
+        const startDate = typeof raw.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate)
+          ? raw.startDate
+          : DEFAULTS.startDate;
+        return {
+          startDate,
+          frequency: freq,
+          startVal: Math.max(0, Number(raw.startVal) || 0),
+          qtySave: Math.max(0, Number(raw.qtySave) || 0),
+          goal: Math.max(1000, Number(raw.goal) || DEFAULTS.goal),
+          rate: Math.max(0, Math.min(20, Number(raw.rate) || 0)),
+          months: Math.max(6, Math.min(120, Math.round(Number(raw.months) || DEFAULTS.months)))
+        };
+      }
+
+      function sanitizeExpenses(payload) {
+        const recRaw = Array.isArray(payload.recurringExpenses) ? payload.recurringExpenses : [];
+        const evRaw = Array.isArray(payload.eventualExpenses) ? payload.eventualExpenses : [];
+        let maxId = 0;
+
+        const recurring = recRaw
+          .filter((e) => e && typeof e === 'object')
+          .map((e, idx) => {
+            const id = Number.isFinite(Number(e.id)) && Number(e.id) > 0 ? Number(e.id) : idx + 1;
+            if (id > maxId) maxId = id;
+            return {
+              id,
+              name: String(e.name || 'Recurring Expense').slice(0, 120),
+              amount: Math.max(0, Number(e.amount) || 0),
+              startMonth: e.startMonth ? Math.max(1, Math.round(Number(e.startMonth))) : null,
+              endMonth: e.endMonth ? Math.max(1, Math.round(Number(e.endMonth))) : null,
+              enabled: e.enabled !== false
+            };
+          });
+
+        const eventual = evRaw
+          .filter((e) => e && typeof e === 'object')
+          .map((e, idx) => {
+            const id = Number.isFinite(Number(e.id)) && Number(e.id) > 0 ? Number(e.id) : maxId + idx + 1;
+            if (id > maxId) maxId = id;
+            return {
+              id,
+              name: String(e.name || 'One-Time Expense').slice(0, 120),
+              amount: Math.max(0, Number(e.amount) || 0),
+              date: typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : DEFAULTS.startDate,
+              enabled: e.enabled !== false
+            };
+          });
+
+        nextExpenseId = maxId + 1;
+        return { recurring, eventual };
+      }
+
+      function applyTheme(dark) {
+        isDarkTheme = Boolean(dark);
+        document.documentElement.classList.toggle('dark', isDarkTheme);
+        el.sunIcon.classList.toggle('hidden', !isDarkTheme);
+        el.moonIcon.classList.toggle('hidden', isDarkTheme);
+      }
+
+      function applyPayload(payload, sourceLabel = 'Loaded') {
+        if (!payload || typeof payload !== 'object') return false;
+        appliedState = sanitizeState(payload.state);
+        const exp = sanitizeExpenses(payload);
+        appliedRecurring = exp.recurring;
+        appliedEventual = exp.eventual;
+
+        if (payload.preferences && typeof payload.preferences === 'object') {
+          if (typeof payload.preferences.showPrincipal === 'boolean') showPrincipal = payload.preferences.showPrincipal;
+          if (typeof payload.preferences.showBaseline === 'boolean') showBaseline = payload.preferences.showBaseline;
+          if (typeof payload.preferences.isDarkTheme === 'boolean') applyTheme(payload.preferences.isDarkTheme);
+        }
+
+        updateToggleStyle(
+          el.togglePrincipalBtn,
+          showPrincipal,
+          'bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-300'
+        );
+        updateToggleStyle(
+          el.toggleBaselineBtn,
+          showBaseline,
+          'bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300'
+        );
+
+        saveToStorage();
+        updateDashboard();
+        if (sourceLabel) showToast(sourceLabel);
+        return true;
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            setStorageBadge('Defaults (auto-saves)', 'ok');
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          applyPayload(parsed, null);
+        } catch (err) {
+          console.warn('localStorage load failed:', err);
+          setStorageBadge('Storage unavailable', 'warn');
+        }
+      }
+
+      function clearSavedData() {
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          console.warn('localStorage clear failed:', err);
+        }
+        appliedState = { ...DEFAULTS };
+        appliedRecurring = [];
+        appliedEventual = [];
+        nextExpenseId = 1;
+        showPrincipal = true;
+        showBaseline = true;
+        applyTheme(false);
+        updateToggleStyle(
+          el.togglePrincipalBtn,
+          showPrincipal,
+          'bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-300'
+        );
+        updateToggleStyle(
+          el.toggleBaselineBtn,
+          showBaseline,
+          'bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300'
+        );
+        writeSetupInputs(appliedState);
+        setStorageBadge('Saved data cleared', 'warn');
+        updateDashboard();
+        showToast('Saved data cleared & reset to defaults');
+      }
+
+      function exportJsonBackup() {
+        const blob = new Blob([JSON.stringify(buildPayload(), null, 2)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `savings_tracker_backup_${appliedState.startDate}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSON backup exported');
+      }
+
+      // ============================================================
+      // 5. Financial Calculation Engine
+      // ============================================================
+      function calculateSchedule(state, recurringList = [], eventualList = []) {
+        const startDate = parseLocalDate(state.startDate);
+        const { periodsPerYear } = FREQ_CONFIG[state.frequency] || FREQ_CONFIG.monthly;
+        const annualRate = (Number(state.rate) || 0) / 100;
+        const periodsPerMonth = periodsPerYear / 12;
+        const periodicRate = annualRate / periodsPerYear;
+        const months = Math.max(1, Number(state.months) || 24);
+        const startVal = Number(state.startVal) || 0;
+        const qtySave = Number(state.qtySave) || 0;
+        const goal = Number(state.goal) || 1;
+
+        const schedule = [];
+        let balance = startVal;
+        let totalPrincipal = startVal;
+        let totalInterest = 0;
+
+        schedule.push({
+          monthIndex: 0,
+          date: new Date(startDate.getTime()),
+          startingBalance: startVal,
+          contribution: 0,
+          totalExpense: 0,
+          eventualNames: [],
+          interestEarned: 0,
+          endingBalance: startVal,
+          totalPrincipal: startVal,
+          cumulativeInterest: 0,
+          pctGoal: (startVal / goal) * 100
+        });
+
+        let periodsProcessed = 0;
+
+        for (let m = 1; m <= months; m++) {
+          const startingBalance = balance;
+          const rowDate = addMonths(startDate, m);
+          const rowYM = `${rowDate.getFullYear()}-${String(rowDate.getMonth() + 1).padStart(2, '0')}`;
+          const targetPeriods = Math.round(m * periodsPerMonth);
+          const stepPeriods = Math.max(0, targetPeriods - periodsProcessed);
+
+          let monthContribution = 0;
+          let monthInterest = 0;
+
+          for (let p = 0; p < stepPeriods; p++) {
+            const interestThisPeriod = balance > 0 ? balance * periodicRate : 0;
+            balance += interestThisPeriod + qtySave;
+            monthInterest += interestThisPeriod;
+            monthContribution += qtySave;
+          }
+          periodsProcessed = targetPeriods;
+
+          let monthExpense = 0;
+          const eventualNames = [];
+
+          recurringList.forEach((exp) => {
+            if (!exp.enabled) return;
+            const startOk = !exp.startMonth || m >= exp.startMonth;
+            const endOk = !exp.endMonth || m <= exp.endMonth;
+            if (startOk && endOk) monthExpense += Number(exp.amount) || 0;
+          });
+
+          eventualList.forEach((exp) => {
+            if (!exp.enabled || !exp.date) return;
+            if (exp.date.slice(0, 7) === rowYM) {
+              monthExpense += Number(exp.amount) || 0;
+              eventualNames.push(exp.name);
+            }
+          });
+
+          balance -= monthExpense;
+          totalPrincipal += (monthContribution - monthExpense);
+          totalInterest += monthInterest;
+
+          schedule.push({
+            monthIndex: m,
+            date: rowDate,
+            startingBalance,
+            contribution: monthContribution,
+            totalExpense: monthExpense,
+            eventualNames,
+            interestEarned: monthInterest,
+            endingBalance: balance,
+            totalPrincipal,
+            cumulativeInterest: totalInterest,
+            pctGoal: (balance / goal) * 100
+          });
+        }
+
+        return schedule;
+      }
+
+      function findGoalReachInfo(state, recurringList = [], eventualList = []) {
+        const startVal = Number(state.startVal) || 0;
+        const goal = Number(state.goal) || 0;
+        const startDate = parseLocalDate(state.startDate);
+        if (startVal >= goal) {
+          return { months: 0, date: startDate, reachable: true };
+        }
+
+        const { periodsPerYear } = FREQ_CONFIG[state.frequency] || FREQ_CONFIG.monthly;
+        const annualRate = (Number(state.rate) || 0) / 100;
+        const periodsPerMonth = periodsPerYear / 12;
+        const periodicRate = annualRate / periodsPerYear;
+        const qtySave = Number(state.qtySave) || 0;
+
+        let balance = startVal;
+        let periodsProcessed = 0;
+
+        for (let m = 1; m <= 600; m++) {
+          const rowDate = addMonths(startDate, m);
+          const rowYM = `${rowDate.getFullYear()}-${String(rowDate.getMonth() + 1).padStart(2, '0')}`;
+          const targetPeriods = Math.round(m * periodsPerMonth);
+          const stepPeriods = Math.max(0, targetPeriods - periodsProcessed);
+
+          for (let p = 0; p < stepPeriods; p++) {
+            const interest = balance > 0 ? balance * periodicRate : 0;
+            balance += interest + qtySave;
+          }
+          periodsProcessed = targetPeriods;
+
+          let monthExpense = 0;
+          recurringList.forEach((exp) => {
+            if (!exp.enabled) return;
+            if ((!exp.startMonth || m >= exp.startMonth) && (!exp.endMonth || m <= exp.endMonth)) {
+              monthExpense += Number(exp.amount) || 0;
+            }
+          });
+          eventualList.forEach((exp) => {
+            if (exp.enabled && exp.date && exp.date.slice(0, 7) === rowYM) {
+              monthExpense += Number(exp.amount) || 0;
+            }
+          });
+
+          balance -= monthExpense;
+          if (balance >= goal) {
+            return { months: m, date: rowDate, reachable: true };
+          }
+        }
+
+        return { months: null, date: null, reachable: false };
+      }
+
+      // ============================================================
+      // 6. Rendering
+      // ============================================================
+      function updatePillBar() {
+        const freqShort = (FREQ_CONFIG[appliedState.frequency] || FREQ_CONFIG.monthly).short;
+        el.pillStartDate.textContent = formatFullDate(parseLocalDate(appliedState.startDate));
+        el.pillStartVal.textContent = currencyFmt.format(appliedState.startVal);
+        el.pillQtySave.textContent = `${currencyFmt.format(appliedState.qtySave)} / ${freqShort}`;
+        el.pillGoal.textContent = currencyFmt.format(appliedState.goal);
+        el.pillRate.textContent = `${Number(appliedState.rate).toFixed(1)}%`;
+        el.pillMonths.textContent = `${appliedState.months} mo`;
+
+        const activeRec = appliedRecurring.filter((e) => e.enabled);
+        const activeEv = appliedEventual.filter((e) => e.enabled);
+        const totalActive = activeRec.length + activeEv.length;
+        el.expensesBadge.textContent = String(totalActive);
+
+        if (totalActive === 0) {
+          el.pillExpenses.textContent = 'None';
+        } else {
+          const recSum = activeRec.reduce((s, e) => s + e.amount, 0);
+          const evSum = activeEv.reduce((s, e) => s + e.amount, 0);
+          const parts = [];
+          if (recSum > 0) parts.push(`-${currencyFmt.format(recSum)}/mo`);
+          if (evSum > 0) parts.push(`${currencyFmt.format(evSum)} one-time`);
+          el.pillExpenses.textContent = parts.join(' · ');
+        }
+      }
+
+      function renderChart(schedule, baselineSchedule) {
+        try {
+          const isDark = document.documentElement.classList.contains('dark');
+          const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+          const tickColor = isDark ? '#94a3b8' : '#64748b';
+          const hasExpenses = schedule.some((r) => r.totalExpense > 0);
+
+          const labels = schedule.map((r) => formatMonthYear(r.date));
+          const datasets = [
+            {
+              label: hasExpenses ? 'Projected Savings (Net)' : 'Projected Savings Trend',
+              data: schedule.map((r) => Number(r.endingBalance.toFixed(2))),
+              borderColor: '#4f46e5',
+              backgroundColor: isDark ? 'rgba(99, 102, 241, 0.18)' : 'rgba(79, 70, 229, 0.12)',
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.25,
+              pointRadius: schedule.length > 36 ? 0 : 3,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#4f46e5'
+            }
+          ];
+
+          if (showBaseline && hasExpenses) {
+            datasets.push({
+              label: 'Baseline (No Expenses)',
+              data: baselineSchedule.map((r) => Number(r.endingBalance.toFixed(2))),
+              borderColor: '#f59e0b',
+              borderWidth: 2,
+              borderDash: [6, 4],
+              fill: false,
+              tension: 0.25,
+              pointRadius: 0,
+              pointHoverRadius: 4
+            });
+          }
+
+          if (showPrincipal) {
+            datasets.push({
+              label: 'Net Principal Contributed',
+              data: schedule.map((r) => Number(r.totalPrincipal.toFixed(2))),
+              borderColor: '#0ea5e9',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              fill: false,
+              tension: 0.15,
+              pointRadius: 0,
+              pointHoverRadius: 4
+            });
+          }
+
+          datasets.push({
+            label: 'Target Goal',
+            data: schedule.map(() => appliedState.goal),
+            borderColor: '#10b981',
+            borderWidth: 2,
+            borderDash: [8, 4],
+            fill: false,
+            pointRadius: 0,
+            pointHoverRadius: 0
+          });
+
+          if (savingsChart) {
+            savingsChart.data.labels = labels;
+            savingsChart.data.datasets = datasets;
+            savingsChart.options.scales.x.ticks.color = tickColor;
+            savingsChart.options.scales.y.ticks.color = tickColor;
+            savingsChart.options.scales.y.grid.color = gridColor;
+            savingsChart.options.plugins.legend.labels.color = isDark ? '#cbd5e1' : '#334155';
+            savingsChart.update('none');
+            return;
+          }
+
+          const ctx = el.savingsChartCanvas.getContext('2d');
+          savingsChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: {
+                  position: 'top',
+                  align: 'end',
+                  labels: {
+                    usePointStyle: true,
+                    boxWidth: 8,
+                    color: isDark ? '#cbd5e1' : '#334155',
+                    font: { family: 'Inter, sans-serif', size: 12, weight: '500' }
+                  }
+                },
+                tooltip: {
+                  backgroundColor: isDark ? '#0f172a' : '#1e293b',
+                  titleColor: '#f8fafc',
+                  bodyColor: '#e2e8f0',
+                  borderColor: 'rgba(148,163,184,0.2)',
+                  borderWidth: 1,
+                  padding: 12,
+                  cornerRadius: 10,
+                  callbacks: {
+                    title(items) {
+                      const row = currentSchedule[items[0].dataIndex];
+                      return row ? `Month ${row.monthIndex} — ${formatFullDate(row.date)}` : '';
+                    },
+                    label(item) {
+                      return ` ${item.dataset.label}: ${currencyFmt.format(item.raw)}`;
+                    },
+                    afterBody(items) {
+                      const row = currentSchedule[items[0].dataIndex];
+                      if (!row) return [];
+                      const lines = [
+                        ` Net Principal: ${currencyFmt.format(row.totalPrincipal)}`,
+                        ` Cumulative Interest: ${currencyFmt.format(row.cumulativeInterest)}`
+                      ];
+                      if (row.totalExpense > 0) {
+                        lines.push(` Expenses This Mo: -${currencyFmt.format(row.totalExpense)}`);
+                      }
+                      if (row.eventualNames.length > 0) {
+                        lines.push(` One-Time: ${row.eventualNames.join(', ')}`);
+                      }
+                      return lines;
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  grid: { display: false },
+                  ticks: {
+                    color: tickColor,
+                    maxRotation: 0,
+                    autoSkipPadding: 18,
+                    font: { family: 'Inter, sans-serif', size: 11 }
+                  }
+                },
+                y: {
+                  beginAtZero: true,
+                  grid: { color: gridColor },
+                  ticks: {
+                    color: tickColor,
+                    font: { family: 'Inter, sans-serif', size: 11 },
+                    callback(val) {
+                      if (Math.abs(val) >= 1000000) return `$${(val / 1000000).toFixed(1)}M`;
+                      if (Math.abs(val) >= 1000) return `$${(val / 1000).toFixed(0)}k`;
+                      return `$${val}`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        } catch (err) {
+          console.error('Chart rendering error:', err);
+        }
+      }
+
+      function renderTable(schedule) {
+        el.breakdownBody.innerHTML = schedule.map((row) => {
+          const reached = row.pctGoal >= 100;
+          const evTag = row.eventualNames.length > 0
+            ? `<div class="text-[11px] text-rose-500 dark:text-rose-400 truncate max-w-[140px] ml-auto" title="${escapeHtml(row.eventualNames.join(', '))}">${escapeHtml(row.eventualNames.join(', '))}</div>`
+            : '';
+          return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${reached ? 'bg-emerald-50/40 dark:bg-emerald-500/5' : ''}">
+              <td class="px-4 py-3 font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">${row.monthIndex}</td>
+              <td class="px-4 py-3 font-medium whitespace-nowrap">${formatFullDate(row.date)}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap text-slate-600 dark:text-slate-300">${currencyExactFmt.format(row.startingBalance)}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap text-slate-700 dark:text-slate-200">${currencyExactFmt.format(row.contribution)}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap ${row.totalExpense > 0 ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-slate-400 dark:text-slate-500'}">
+                ${row.totalExpense > 0 ? `-${currencyExactFmt.format(row.totalExpense)}` : '$0.00'}${evTag}
+              </td>
+              <td class="px-4 py-3 text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400 font-medium">${currencyExactFmt.format(row.interestEarned)}</td>
+              <td class="px-4 py-3 text-right whitespace-nowrap font-semibold ${row.endingBalance < 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${currencyExactFmt.format(row.endingBalance)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function updateDashboard() {
+        updatePillBar();
+
+        currentSchedule = calculateSchedule(appliedState, appliedRecurring, appliedEventual);
+        const baselineSchedule = calculateSchedule(appliedState, [], []);
+        const finalRow = currentSchedule[currentSchedule.length - 1];
+        const baselineFinal = baselineSchedule[baselineSchedule.length - 1];
+        const hasExpenses = currentSchedule.some((r) => r.totalExpense > 0);
+
+        const reachInfo = findGoalReachInfo(appliedState, appliedRecurring, appliedEventual);
+        lastEstimatedMonthsToGoal = reachInfo.reachable ? reachInfo.months : null;
+
+        el.kpiFinalBalance.textContent = currencyFmt.format(finalRow.endingBalance);
+        el.kpiFinalDate.textContent = `As of ${formatFullDate(finalRow.date)}`;
+        if (hasExpenses) {
+          el.kpiBaselineNote.textContent = `Baseline (no expenses): ${currencyFmt.format(baselineFinal.endingBalance)}`;
+          el.kpiBaselineNote.classList.remove('hidden');
+        } else {
+          el.kpiBaselineNote.classList.add('hidden');
+        }
+
+        el.kpiGoal.textContent = currencyFmt.format(appliedState.goal);
+        const pct = Math.max(0, (finalRow.endingBalance / appliedState.goal) * 100);
+        el.kpiProgressBar.style.width = `${Math.min(100, pct)}%`;
+        el.kpiProgressBar.className = pct >= 100
+          ? 'bg-emerald-500 h-2 rounded-full transition-all duration-300'
+          : 'bg-brand-600 h-2 rounded-full transition-all duration-300';
+        el.kpiProgressText.textContent = `${pct.toFixed(1)}% of goal reached`;
+
+        const diff = finalRow.endingBalance - appliedState.goal;
+        if (diff >= 0) {
+          el.kpiGapLabel.textContent = 'Projected Surplus';
+          el.kpiGapValue.textContent = `+${currencyFmt.format(diff)}`;
+          el.kpiGapValue.className = 'mt-2 text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400';
+          el.kpiGapSub.textContent = 'Above target goal';
+        } else {
+          el.kpiGapLabel.textContent = 'Gap to Goal';
+          el.kpiGapValue.textContent = `-${currencyFmt.format(Math.abs(diff))}`;
+          el.kpiGapValue.className = 'mt-2 text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400';
+          el.kpiGapSub.textContent = 'Still needed at horizon end';
+        }
+
+        if (reachInfo.reachable) {
+          if (reachInfo.months === 0) {
+            el.kpiReachDate.textContent = formatMonthYear(reachInfo.date);
+            el.kpiReachDuration.textContent = 'Already reached';
+          } else {
+            const yrs = Math.floor(reachInfo.months / 12);
+            const mos = reachInfo.months % 12;
+            const dur = [yrs > 0 ? `${yrs} yr${yrs > 1 ? 's' : ''}` : '', mos > 0 ? `${mos} mo${mos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
+            el.kpiReachDate.textContent = formatFullDate(reachInfo.date);
+            el.kpiReachDuration.textContent = `${dur} (${reachInfo.months} mo)`;
+          }
+        } else {
+          el.kpiReachDate.textContent = '50+ Years';
+          el.kpiReachDuration.textContent = 'Increase contribution';
+        }
+
+        renderChart(currentSchedule, baselineSchedule);
+        renderTable(currentSchedule);
+      }
+
+      // ============================================================
+      // 7. Setup Values Modal Logic
+      // ============================================================
+      function readSetupInputs() {
+        return {
+          startDate: el.startDateInput.value || DEFAULTS.startDate,
+          frequency: el.frequencySelect.value || 'monthly',
+          startVal: Math.max(0, Number(el.startValInput.value) || 0),
+          qtySave: Math.max(0, Number(el.qtySaveInput.value) || 0),
+          goal: Math.max(1000, Number(el.goalInput.value) || 1000),
+          rate: Math.max(0, Math.min(20, Number(el.rateInput.value) || 0)),
+          months: Math.max(6, Math.min(120, Math.round(Number(el.monthsInput.value) || 24)))
+        };
+      }
+
+      function writeSetupInputs(state) {
+        el.startDateInput.value = state.startDate;
+        el.frequencySelect.value = state.frequency;
+        el.freqLabel.textContent = (FREQ_CONFIG[state.frequency] || FREQ_CONFIG.monthly).label;
+        el.startValInput.value = state.startVal;
+        el.startValSlider.value = Math.min(Number(el.startValSlider.max), state.startVal);
+        el.qtySaveInput.value = state.qtySave;
+        el.qtySaveSlider.value = Math.min(Number(el.qtySaveSlider.max), state.qtySave);
+        el.goalInput.value = state.goal;
+        el.goalSlider.value = Math.min(Number(el.goalSlider.max), state.goal);
+        el.rateInput.value = state.rate;
+        el.rateSlider.value = Math.min(Number(el.rateSlider.max), state.rate);
+        el.monthsInput.value = state.months;
+        el.monthsSlider.value = Math.min(Number(el.monthsSlider.max), state.months);
+        updateSetupPreview();
+      }
+
+      function updateSetupPreview() {
+        const draft = readSetupInputs();
+        el.freqLabel.textContent = (FREQ_CONFIG[draft.frequency] || FREQ_CONFIG.monthly).label;
+        const sched = calculateSchedule(draft, appliedRecurring, appliedEventual);
+        const reach = findGoalReachInfo(draft, appliedRecurring, appliedEventual);
+        el.setupPreviewFinal.textContent = currencyFmt.format(sched[sched.length - 1].endingBalance);
+        el.setupPreviewGoalDate.textContent = reach.reachable
+          ? (reach.months === 0 ? 'Already reached' : formatMonthYear(reach.date))
+          : '50+ Years';
+      }
+
+      function openSetupModal() {
+        writeSetupInputs(appliedState);
+        el.setupModal.classList.remove('hidden');
+        el.setupModal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        void el.setupModal.offsetWidth;
+        el.setupBackdrop.classList.remove('opacity-0');
+        el.setupPanel.classList.remove('opacity-0', 'scale-95');
+        el.setupPanel.classList.add('opacity-100', 'scale-100');
+      }
+
+      function closeSetupModal() {
+        el.setupBackdrop.classList.add('opacity-0');
+        el.setupPanel.classList.remove('opacity-100', 'scale-100');
+        el.setupPanel.classList.add('opacity-0', 'scale-95');
+        document.body.classList.remove('overflow-hidden');
+        setTimeout(() => {
+          el.setupModal.classList.add('hidden');
+          el.setupModal.classList.remove('flex');
+        }, 200);
+      }
+
+      function bindSyncedPair(numberInput, sliderInput) {
+        numberInput.addEventListener('input', () => {
+          const val = Number(numberInput.value) || 0;
+          sliderInput.value = Math.min(Number(sliderInput.max), Math.max(Number(sliderInput.min), val));
+          updateSetupPreview();
+        });
+        sliderInput.addEventListener('input', () => {
+          numberInput.value = sliderInput.value;
+          updateSetupPreview();
+        });
+      }
+
+      bindSyncedPair(el.startValInput, el.startValSlider);
+      bindSyncedPair(el.qtySaveInput, el.qtySaveSlider);
+      bindSyncedPair(el.goalInput, el.goalSlider);
+      bindSyncedPair(el.rateInput, el.rateSlider);
+      bindSyncedPair(el.monthsInput, el.monthsSlider);
+      el.startDateInput.addEventListener('input', updateSetupPreview);
+      el.frequencySelect.addEventListener('change', updateSetupPreview);
+
+      el.openSetupBtn.addEventListener('click', openSetupModal);
+      document.querySelectorAll('[data-open-setup]').forEach((btn) => {
+        btn.addEventListener('click', openSetupModal);
+      });
+      el.closeSetupBtn.addEventListener('click', closeSetupModal);
+      el.cancelSetupBtn.addEventListener('click', closeSetupModal);
+      el.setupBackdrop.addEventListener('click', closeSetupModal);
+      el.resetSetupBtn.addEventListener('click', () => {
+        writeSetupInputs(DEFAULTS);
+        showToast('Setup reset to defaults');
+      });
+      el.applySetupBtn.addEventListener('click', () => {
+        appliedState = readSetupInputs();
+        saveToStorage();
+        updateDashboard();
+        closeSetupModal();
+        showToast('Savings plan updated & saved');
+      });
+
+      el.exportJsonBtn.addEventListener('click', exportJsonBackup);
+      el.importJsonBtn.addEventListener('click', () => {
+        el.importJsonInput.value = '';
+        el.importJsonInput.click();
+      });
+      el.importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!parsed || typeof parsed !== 'object' || !parsed.state) {
+              showToast('Invalid backup JSON file');
+              return;
+            }
+            applyPayload(parsed, 'JSON backup imported & saved');
+            writeSetupInputs(appliedState);
+          } catch (err) {
+            console.warn('JSON import failed:', err);
+            showToast('Could not parse JSON file');
+          }
+        };
+        reader.readAsText(file);
+      });
+      el.clearSavedBtn.addEventListener('click', clearSavedData);
+
+      // ============================================================
+      // 8. Expenses Modal Logic
+      // ============================================================
+      function switchExpenseTab(tab) {
+        const isRec = tab === 'recurring';
+        el.tabRecurringPanel.classList.toggle('hidden', !isRec);
+        el.tabEventualPanel.classList.toggle('hidden', isRec);
+        el.tabRecurringBtn.className = isRec
+          ? 'px-4 py-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 transition-colors cursor-pointer'
+          : 'px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer';
+        el.tabEventualBtn.className = !isRec
+          ? 'px-4 py-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 transition-colors cursor-pointer'
+          : 'px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer';
+      }
+
+      function renderExpensesModal() {
+        const activeRec = draftRecurring.filter((e) => e.enabled);
+        const activeEv = draftEventual.filter((e) => e.enabled);
+        el.tabRecurringCount.textContent = String(draftRecurring.length);
+        el.tabEventualCount.textContent = String(draftEventual.length);
+        el.recSubtotal.textContent = `${currencyFmt.format(activeRec.reduce((s, e) => s + e.amount, 0))}/mo`;
+        el.evSubtotal.textContent = currencyFmt.format(activeEv.reduce((s, e) => s + e.amount, 0));
+
+        if (draftRecurring.length === 0) {
+          el.recurringList.innerHTML = `<p class="text-sm text-center py-6 text-slate-400 dark:text-slate-500">No monthly recurring expenses added yet.</p>`;
+        } else {
+          el.recurringList.innerHTML = draftRecurring.map((exp) => {
+            const range = exp.startMonth || exp.endMonth
+              ? `Month ${exp.startMonth || 1} – ${exp.endMonth || 'End'}`
+              : 'Entire horizon';
+            return `
+              <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 ${exp.enabled ? '' : 'opacity-50'}">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" data-toggle-rec="${exp.id}" ${exp.enabled ? 'checked' : ''} class="w-4 h-4 accent-brand-600 rounded cursor-pointer" />
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">${escapeHtml(exp.name)}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${range}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="text-sm font-bold text-rose-600 dark:text-rose-400">-${currencyFmt.format(exp.amount)}/mo</span>
+                  <button type="button" data-del-rec="${exp.id}" aria-label="Delete recurring expense" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (draftEventual.length === 0) {
+          el.eventualList.innerHTML = `<p class="text-sm text-center py-6 text-slate-400 dark:text-slate-500">No eventual one-time expenses added yet.</p>`;
+        } else {
+          el.eventualList.innerHTML = draftEventual.map((exp) => `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 ${exp.enabled ? '' : 'opacity-50'}">
+              <div class="flex items-center gap-3 min-w-0">
+                <input type="checkbox" data-toggle-ev="${exp.id}" ${exp.enabled ? 'checked' : ''} class="w-4 h-4 accent-brand-600 rounded cursor-pointer" />
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold truncate">${escapeHtml(exp.name)}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">${formatFullDate(parseLocalDate(exp.date))}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-sm font-bold text-rose-600 dark:text-rose-400">-${currencyFmt.format(exp.amount)}</span>
+                <button type="button" data-del-ev="${exp.id}" aria-label="Delete eventual expense" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        el.recurringList.querySelectorAll('[data-toggle-rec]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const item = draftRecurring.find((x) => x.id === Number(cb.dataset.toggleRec));
+            if (item) { item.enabled = cb.checked; renderExpensesModal(); }
+          });
+        });
+        el.recurringList.querySelectorAll('[data-del-rec]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            draftRecurring = draftRecurring.filter((x) => x.id !== Number(btn.dataset.delRec));
+            renderExpensesModal();
+          });
+        });
+        el.eventualList.querySelectorAll('[data-toggle-ev]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const item = draftEventual.find((x) => x.id === Number(cb.dataset.toggleEv));
+            if (item) { item.enabled = cb.checked; renderExpensesModal(); }
+          });
+        });
+        el.eventualList.querySelectorAll('[data-del-ev]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            draftEventual = draftEventual.filter((x) => x.id !== Number(btn.dataset.delEv));
+            renderExpensesModal();
+          });
+        });
+
+        const draftSched = calculateSchedule(appliedState, draftRecurring, draftEventual);
+        const baseSched = calculateSchedule(appliedState, [], []);
+        const reach = findGoalReachInfo(appliedState, draftRecurring, draftEventual);
+        el.expPreviewFinal.textContent = currencyFmt.format(draftSched[draftSched.length - 1].endingBalance);
+        el.expPreviewBaseline.textContent = currencyFmt.format(baseSched[baseSched.length - 1].endingBalance);
+        el.expPreviewGoalDate.textContent = reach.reachable
+          ? (reach.months === 0 ? 'Already reached' : formatMonthYear(reach.date))
+          : '50+ Years';
+      }
+
+      function openExpensesModal() {
+        draftRecurring = appliedRecurring.map((e) => ({ ...e }));
+        draftEventual = appliedEventual.map((e) => ({ ...e }));
+        el.evDateInput.value = formatIsoDate(addMonths(parseLocalDate(appliedState.startDate), 3));
+        renderExpensesModal();
+        el.expensesModal.classList.remove('hidden');
+        el.expensesModal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        void el.expensesModal.offsetWidth;
+        el.expensesBackdrop.classList.remove('opacity-0');
+        el.expensesPanel.classList.remove('opacity-0', 'scale-95');
+        el.expensesPanel.classList.add('opacity-100', 'scale-100');
+      }
+
+      function closeExpensesModal() {
+        el.expensesBackdrop.classList.add('opacity-0');
+        el.expensesPanel.classList.remove('opacity-100', 'scale-100');
+        el.expensesPanel.classList.add('opacity-0', 'scale-95');
+        document.body.classList.remove('overflow-hidden');
+        setTimeout(() => {
+          el.expensesModal.classList.add('hidden');
+          el.expensesModal.classList.remove('flex');
+        }, 200);
+      }
+
+      el.openExpensesBtn.addEventListener('click', openExpensesModal);
+      el.pillExpensesBtn.addEventListener('click', openExpensesModal);
+      el.closeExpensesBtn.addEventListener('click', closeExpensesModal);
+      el.cancelExpensesBtn.addEventListener('click', closeExpensesModal);
+      el.expensesBackdrop.addEventListener('click', closeExpensesModal);
+      el.tabRecurringBtn.addEventListener('click', () => switchExpenseTab('recurring'));
+      el.tabEventualBtn.addEventListener('click', () => switchExpenseTab('eventual'));
+
+      el.addRecurringForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = el.recNameInput.value.trim();
+        const amount = Math.max(0, Number(el.recAmountInput.value) || 0);
+        const startMonth = el.recStartMonthInput.value ? Math.max(1, Number(el.recStartMonthInput.value)) : null;
+        const endMonth = el.recEndMonthInput.value ? Math.max(1, Number(el.recEndMonthInput.value)) : null;
+        if (!name || amount <= 0) return;
+        draftRecurring.push({ id: nextExpenseId++, name, amount, startMonth, endMonth, enabled: true });
+        el.addRecurringForm.reset();
+        renderExpensesModal();
+      });
+
+      el.addEventualForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = el.evNameInput.value.trim();
+        const amount = Math.max(0, Number(el.evAmountInput.value) || 0);
+        const date = el.evDateInput.value;
+        if (!name || amount <= 0 || !date) return;
+        draftEventual.push({ id: nextExpenseId++, name, amount, date, enabled: true });
+        el.evNameInput.value = '';
+        el.evAmountInput.value = '';
+        renderExpensesModal();
+      });
+
+      el.applyExpensesBtn.addEventListener('click', () => {
+        appliedRecurring = draftRecurring.map((e) => ({ ...e }));
+        appliedEventual = draftEventual.map((e) => ({ ...e }));
+        saveToStorage();
+        updateDashboard();
+        closeExpensesModal();
+        showToast('Expenses updated & saved');
+      });
+
+      // ============================================================
+      // 9. Global Controls
+      // ============================================================
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!el.setupModal.classList.contains('hidden')) closeSetupModal();
+          if (!el.expensesModal.classList.contains('hidden')) closeExpensesModal();
+        }
+      });
+
+      el.fitGoalBtn.addEventListener('click', () => {
+        if (lastEstimatedMonthsToGoal !== null && lastEstimatedMonthsToGoal > 0) {
+          const clamped = Math.min(120, Math.max(6, lastEstimatedMonthsToGoal));
+          appliedState.months = clamped;
+          saveToStorage();
+          updateDashboard();
+          showToast(`Horizon updated to ${clamped} months`);
+        } else if (lastEstimatedMonthsToGoal === 0) {
+          showToast('Starting value already meets your goal!');
+        } else {
+          showToast('Goal takes more than 50 years with current inputs.');
+        }
+      });
+
+      function updateToggleStyle(btn, active, activeClasses) {
+        btn.setAttribute('aria-pressed', String(active));
+        btn.className = active
+          ? `px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${activeClasses}`
+          : 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-slate-100 border-slate-200 text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400';
+      }
+
+      el.togglePrincipalBtn.addEventListener('click', () => {
+        showPrincipal = !showPrincipal;
+        updateToggleStyle(
+          el.togglePrincipalBtn,
+          showPrincipal,
+          'bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-500/15 dark:border-sky-500/30 dark:text-sky-300'
+        );
+        saveToStorage();
+        updateDashboard();
+      });
+
+      el.toggleBaselineBtn.addEventListener('click', () => {
+        showBaseline = !showBaseline;
+        updateToggleStyle(
+          el.toggleBaselineBtn,
+          showBaseline,
+          'bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300'
+        );
+        saveToStorage();
+        updateDashboard();
+      });
+
+      el.downloadCsvBtn.addEventListener('click', () => {
+        const headers = ['Month #', 'Date', 'Starting Balance', 'Contribution', 'Expenses', 'Interest Earned', 'Ending Balance'];
+        const lines = [headers.join(',')];
+        currentSchedule.forEach((row) => {
+          lines.push([
+            row.monthIndex,
+            formatIsoDate(row.date),
+            row.startingBalance.toFixed(2),
+            row.contribution.toFixed(2),
+            row.totalExpense.toFixed(2),
+            row.interestEarned.toFixed(2),
+            row.endingBalance.toFixed(2)
+          ].join(','));
+        });
+
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `savings_trend_${appliedState.startDate}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('CSV downloaded');
+      });
+
+      el.themeToggleBtn.addEventListener('click', () => {
+        applyTheme(!isDarkTheme);
+        saveToStorage();
+        updateDashboard();
+      });
+
+      // Initial restore & render
+      loadFromStorage();
+      updateDashboard();
+    });
+  </script>
+</body>
+</html>
