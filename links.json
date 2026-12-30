@@ -1,11 +1,39 @@
 {
   "categories": [
-    { "id": "cat-schedules", "name": "Schedules & Trackers" },
-    { "id": "cat-work", "name": "Work & Tools" },
-    { "id": "cat-docs", "name": "Docs & Sheets" },
-    { "id": "cat-dev", "name": "Resources" }
+    {
+      "id": "cat-schedules",
+      "name": "Schedules & Trackers"
+    },
+    {
+      "id": "cat-work",
+      "name": "Work & Tools"
+    },
+    {
+      "id": "cat-docs",
+      "name": "Docs & Sheets"
+    },
+    {
+      "id": "cat-dev",
+      "name": "Resources"
+    }
   ],
   "bookmarks": [
+    {
+      "id": "bm-1798652702590",
+      "title": "Weekly Planner",
+      "url": "https://maap0404.github.io/github.io/pages/weekly_planner.html",
+      "categoryId": "cat-schedules",
+      "pinned": false,
+      "note": ""
+    },
+    {
+      "id": "bm-1798652555910",
+      "title": "github",
+      "url": "https://github.com",
+      "categoryId": "cat-work",
+      "pinned": false,
+      "note": ""
+    },
     {
       "id": "bm-remotework",
       "title": "Remote Work Schedule",
