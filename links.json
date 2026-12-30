@@ -19,11 +19,19 @@
   ],
   "bookmarks": [
     {
+      "id": "bm-1798653104430",
+      "title": "mermaid w/AI",
+      "url": "https://maap0404.github.io/github.io/pages/mermaidviewer_AI.html",
+      "categoryId": "cat-work",
+      "pinned": false,
+      "note": ""
+    },
+    {
       "id": "bm-1798652702590",
       "title": "Weekly Planner",
       "url": "https://maap0404.github.io/github.io/pages/weekly_planner.html",
       "categoryId": "cat-schedules",
-      "pinned": false,
+      "pinned": true,
       "note": ""
     },
     {
