@@ -1,0 +1,18 @@
+{
+  "categories": [
+    { "id": "cat-schedules", "name": "Schedules & Trackers" },
+    { "id": "cat-work", "name": "Work & Tools" },
+    { "id": "cat-docs", "name": "Docs & Sheets" },
+    { "id": "cat-dev", "name": "Resources" }
+  ],
+  "bookmarks": [
+    {
+      "id": "bm-remotework",
+      "title": "Remote Work Schedule",
+      "url": "https://maap0404.github.io/github.io/pages/rwork.html",
+      "categoryId": "cat-schedules",
+      "note": "Remote work schedule",
+      "pinned": true
+    }
+  ]
+}
