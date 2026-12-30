@@ -289,6 +289,12 @@
       border-color: var(--border-strong);
     }
 
+    button.active-toggle {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -901,6 +907,7 @@
         <button class="swatch" data-set-theme="forest" aria-label="Forest theme" title="Forest"></button>
       </div>
 
+      <button id="sortToggleBtn" title="Toggle sorting by priority">Sort: Added</button>
       <button id="exportJsonBtn" class="primary" title="Download JSON backup">Save JSON</button>
       <button id="importJsonBtn" title="Restore from JSON backup">Restore JSON</button>
       <input type="file" id="importFileInput" accept=".json,application/json" hidden />
@@ -1106,6 +1113,7 @@
       const prevMonthBtn = document.getElementById('prevMonthBtn');
       const nextMonthBtn = document.getElementById('nextMonthBtn');
       const todayBtn = document.getElementById('todayBtn');
+      const sortToggleBtn = document.getElementById('sortToggleBtn');
       const exportJsonBtn = document.getElementById('exportJsonBtn');
       const importJsonBtn = document.getElementById('importJsonBtn');
       const importFileInput = document.getElementById('importFileInput');
@@ -1120,7 +1128,13 @@
       const now = new Date();
       let currentYear = now.getFullYear();
       let currentMonth = now.getMonth(); // 0-11
+      let sortByPriority = localStorage.getItem(`${STORAGE_PREFIX}sort_priority`) === 'true';
       let toastTimer = null;
+
+      function updateSortButtonUI() {
+        sortToggleBtn.textContent = sortByPriority ? 'Sort: Priority' : 'Sort: Added';
+        sortToggleBtn.classList.toggle('active-toggle', sortByPriority);
+      }
 
       function getMonthKey(year, month) {
         return `${year}-${String(month + 1).padStart(2, '0')}`;
@@ -1213,18 +1227,18 @@
         const doneCount = items.filter(i => i.done).length;
         countEl.textContent = items.length > 0 ? `${doneCount}/${items.length}` : '';
 
-        // Sort by incomplete first, then priority (high -> medium -> low -> none), then insertion order
-        const sortedItems = items
-          .map((item, idx) => ({ item, idx }))
-          .sort((a, b) => {
+        const indexedItems = items.map((item, idx) => ({ item, idx }));
+        if (sortByPriority) {
+          indexedItems.sort((a, b) => {
             if (a.item.done !== b.item.done) return a.item.done ? 1 : -1;
             const rankA = PRIORITY_RANK[a.item.priority] ?? 3;
             const rankB = PRIORITY_RANK[b.item.priority] ?? 3;
             if (rankA !== rankB) return rankA - rankB;
             return a.idx - b.idx;
           });
+        }
 
-        sortedItems.forEach(({ item, idx }) => {
+        indexedItems.forEach(({ item, idx }) => {
           const prio = PRIORITY_ORDER.includes(item.priority) ? item.priority : 'none';
           const row = document.createElement('div');
           row.className = `check-item${item.done ? ' done' : ''}${prio !== 'none' ? ` prio-${prio}` : ''}`;
@@ -1424,6 +1438,15 @@
         }
       });
 
+      // Sort Toggle
+      sortToggleBtn.addEventListener('click', () => {
+        sortByPriority = !sortByPriority;
+        localStorage.setItem(`${STORAGE_PREFIX}sort_priority`, String(sortByPriority));
+        updateSortButtonUI();
+        renderMonth(currentYear, currentMonth);
+        showToast(sortByPriority ? 'Sorted by priority (High → Low)' : 'Sorted by added order');
+      });
+
       // Theme switching
       swatches.forEach(swatch => {
         swatch.addEventListener('click', () => applyTheme(swatch.dataset.setTheme));
@@ -1524,6 +1547,8 @@
               currentMonth = m - 1;
             }
 
+            sortByPriority = localStorage.getItem(`${STORAGE_PREFIX}sort_priority`) === 'true';
+            updateSortButtonUI();
             renderMonth(currentYear, currentMonth);
             updateSavedTimestamp();
             showToast(`Restored ${restoredCount} entries from backup`);
@@ -1539,6 +1564,7 @@
       // Initialize
       const savedTheme = localStorage.getItem(`${STORAGE_PREFIX}theme`) || 'minimal';
       applyTheme(savedTheme);
+      updateSortButtonUI();
 
       const savedMonth = localStorage.getItem(`${STORAGE_PREFIX}active_month`);
       if (savedMonth && /^\d{4}-\d{2}$/.test(savedMonth)) {
