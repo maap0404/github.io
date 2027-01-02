@@ -19,6 +19,14 @@
   ],
   "bookmarks": [
     {
+      "id": "bm-1798857133283",
+      "title": "Workout files",
+      "url": "https://maap0404.github.io/workout/workout.html",
+      "categoryId": "cat-schedules",
+      "pinned": true,
+      "note": "Exercise Logs"
+    },
+    {
       "id": "bm-1798653104430",
       "title": "mermaid w/AI",
       "url": "https://maap0404.github.io/github.io/pages/mermaidviewer_AI.html",
